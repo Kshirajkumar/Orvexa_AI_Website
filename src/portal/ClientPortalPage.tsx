@@ -18,6 +18,26 @@ const MIME_TO_EXTENSION: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
 };
 
+const DEFAULT_UPLOAD_PURPOSES: { code: string; label: string }[] = [
+  { code: 'FORM16', label: 'Form 16' },
+  { code: 'SALARY_SLIPS', label: 'Salary slips' },
+  { code: 'AIS', label: 'AIS' },
+  { code: 'TIS', label: 'TIS' },
+  { code: 'FORM_26AS', label: 'Form 26AS' },
+  { code: 'BANK_STATEMENT', label: 'Bank statement' },
+  { code: 'BANK_INTEREST', label: 'Bank interest certificate' },
+  { code: 'CAPITAL_GAINS', label: 'Capital-gains statement' },
+  { code: 'DEDUCTION_PROOF', label: 'Investment or deduction proof' },
+  { code: 'HOME_LOAN', label: 'Home-loan certificate' },
+  { code: 'ITR1', label: 'Existing ITR-1 or ITR-V' },
+  { code: 'ITR2', label: 'Existing ITR-2 or ITR-V' },
+  { code: 'NOTICE', label: 'Tax notice' },
+  { code: 'OTHER_TAX_DOCUMENT', label: 'Other tax document' },
+  { code: 'CUSTOM', label: 'Custom document type' },
+];
+
+const MAX_CUSTOM_PURPOSE_LENGTH = 160;
+
 type PortalDocument = {
   id: string;
   file_name: string;
@@ -275,10 +295,15 @@ export function ClientPortalPage() {
   const [pasteError, setPasteError] = useState('');
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pendingUpload, setPendingUpload] = useState<{ file: File; source: 'selected' | 'pasted' } | null>(null);
+  const [purposeCode, setPurposeCode] = useState('');
+  const [customPurpose, setCustomPurpose] = useState('');
+  const [purposeError, setPurposeError] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const pasteConfirmButton = useRef<HTMLButtonElement>(null);
+  const typeCardConfirmButton = useRef<HTMLButtonElement>(null);
   const authFlowInProgress = useRef(false);
 
   const handlePortalAccessRevoked = useCallback(async (message?: string, code?: string) => {
@@ -523,6 +548,19 @@ export function ClientPortalPage() {
   }, [clearPastedFile, pastedFile, uploading]);
 
   useEffect(() => {
+    if (!pendingUpload) return undefined;
+    typeCardConfirmButton.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !uploading) {
+        event.preventDefault();
+        setPendingUpload(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pendingUpload, uploading]);
+
+  useEffect(() => {
     const isDashboardActive = Boolean(portal && session && authReady && !loadingPortal);
     if (!isDashboardActive) return undefined;
 
@@ -666,22 +704,26 @@ export function ClientPortalPage() {
     }
   }
 
-  async function performUpload(file: File, source: 'selected' | 'pasted') {
+  async function performUpload(file: File, source: 'selected' | 'pasted', code: string, purposeText: string) {
     if (!session?.access_token || uploading) return;
     setUploading(true);
+    setPurposeError('');
     setError('');
     setNotice('');
     if (source === 'pasted') setPasteError('');
     let uploadSaved = false;
     try {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/octet-stream',
+        'X-File-Name': encodeURIComponent(file.name),
+        'X-File-Mime-Type': file.type || 'application/octet-stream',
+        'X-Upload-Purpose': code,
+      };
+      if (purposeText) headers['X-Upload-Purpose-Text'] = purposeText;
       const response = await fetch(portalApiUrl('/api/v1/client-portal/documents'), {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          'Content-Type': 'application/octet-stream',
-          'X-File-Name': encodeURIComponent(file.name),
-          'X-File-Mime-Type': file.type || 'application/octet-stream',
-        },
+        headers,
         body: file,
       });
       await readResponse<PortalDocument>(response);
@@ -692,6 +734,7 @@ export function ClientPortalPage() {
         setSelectedFile(null);
         if (fileInput.current) fileInput.current.value = '';
       }
+      setPendingUpload(null);
       setNotice('Your file was received securely and is now available to your practice.');
       try {
         const data = await getPortalData(session.access_token);
@@ -702,6 +745,7 @@ export function ClientPortalPage() {
     } catch (requestError) {
       if (requestError instanceof PortalRequestError && ['client_deleted', 'portal_access_revoked', 'portal_access_paused'].includes(requestError.code || '')) {
         clearPastedFile();
+        setPendingUpload(null);
         await handlePortalAccessRevoked(requestError.message, requestError.code);
       } else {
         const message = requestError instanceof Error
@@ -709,26 +753,49 @@ export function ClientPortalPage() {
           : uploadSaved
             ? 'Your file was received, but the portal could not refresh.'
             : 'The file could not be uploaded. Your original file has not been changed.';
-        if (source === 'pasted' && !uploadSaved) {
-          setPasteError(message);
-        } else {
-          if (source === 'pasted') clearPastedFile();
-          setError(message);
-        }
+        setPurposeError(message);
       }
     } finally {
       setUploading(false);
     }
   }
 
+  function openUploadTypeCard(file: File, source: 'selected' | 'pasted') {
+    if (uploading) return;
+    setError('');
+    setNotice('');
+    setPasteError('');
+    setPurposeCode('');
+    setCustomPurpose('');
+    setPurposeError('');
+    setPendingUpload({ file, source });
+  }
+
+  async function confirmUploadWithType() {
+    if (!pendingUpload || uploading) return;
+    if (!purposeCode) {
+      setPurposeError('Select the document type you are uploading.');
+      return;
+    }
+    const purposeText = purposeCode === 'CUSTOM' ? customPurpose.trim() : '';
+    if (purposeCode === 'CUSTOM' && (purposeText.length < 3 || purposeText.length > MAX_CUSTOM_PURPOSE_LENGTH)) {
+      setPurposeError(`Describe the custom document in 3 to ${MAX_CUSTOM_PURPOSE_LENGTH} characters.`);
+      return;
+    }
+    setPurposeError('');
+    await performUpload(pendingUpload.file, pendingUpload.source, purposeCode, purposeText);
+  }
+
   async function uploadSelectedFile() {
     if (!selectedFile) return;
-    await performUpload(selectedFile, 'selected');
+    openUploadTypeCard(selectedFile, 'selected');
   }
 
   async function uploadPastedFile() {
     if (!pastedFile) return;
-    await performUpload(pastedFile, 'pasted');
+    const file = pastedFile;
+    openUploadTypeCard(file, 'pasted');
+    clearPastedFile();
   }
 
   async function signOut() {
@@ -1053,6 +1120,109 @@ export function ClientPortalPage() {
                 {uploading
                   ? <><span className="portal-button-spinner" /> Uploading securely…</>
                   : <>Yes, upload file <PortalIcon name="arrow" size={16} /></>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingUpload && (
+        <div
+          className="portal-paste-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !uploading) {
+              setPendingUpload(null);
+            }
+          }}
+        >
+          <div
+            className="portal-paste-card portal-type-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="portal-type-title"
+            aria-describedby="portal-type-intro"
+          >
+            <div className="portal-paste-card-head">
+              <span className="portal-heading-icon"><PortalIcon name="file" size={17} /></span>
+              <div>
+                <span className="portal-eyebrow">DOCUMENT TYPE</span>
+                <h2 id="portal-type-title">What are you uploading?</h2>
+              </div>
+            </div>
+
+            <p id="portal-type-intro" className="portal-type-intro">
+              Choose the type so your practice can route this document correctly. Pick a common type or describe your own.
+            </p>
+
+            <div className="portal-paste-file-box portal-type-file">
+              <span className="portal-paste-file-badge" aria-hidden="true">
+                <PortalIcon name="file" size={22} />
+                <span>{getFileExtension(pendingUpload.file.name).replace('.', '').toUpperCase() || 'FILE'}</span>
+              </span>
+              <div className="portal-paste-file-meta">
+                <strong title={pendingUpload.file.name}>{pendingUpload.file.name}</strong>
+                <span>{formatBytes(pendingUpload.file.size)} · {getFileExtension(pendingUpload.file.name).replace('.', '').toUpperCase() || 'Document'}</span>
+              </div>
+            </div>
+
+            <div className="portal-type-grid" role="radiogroup" aria-label="Document type">
+              {DEFAULT_UPLOAD_PURPOSES.map((purpose) => (
+                <button
+                  key={purpose.code}
+                  type="button"
+                  role="radio"
+                  aria-checked={purposeCode === purpose.code}
+                  className={'portal-type-option' + (purposeCode === purpose.code ? ' is-selected' : '')}
+                  disabled={uploading}
+                  onClick={() => { setPurposeCode(purpose.code); setPurposeError(''); }}
+                >
+                  {purpose.label}
+                </button>
+              ))}
+            </div>
+
+            {purposeCode === 'CUSTOM' && (
+              <div className="portal-type-custom">
+                <label htmlFor="portal-custom-type">Describe the document</label>
+                <input
+                  id="portal-custom-type"
+                  type="text"
+                  maxLength={MAX_CUSTOM_PURPOSE_LENGTH}
+                  value={customPurpose}
+                  disabled={uploading}
+                  onChange={(event) => { setCustomPurpose(event.currentTarget.value); setPurposeError(''); }}
+                  placeholder="e.g. Rent agreement, tuition fee receipt"
+                />
+                <small>{customPurpose.trim().length}/{MAX_CUSTOM_PURPOSE_LENGTH} · 3–{MAX_CUSTOM_PURPOSE_LENGTH} characters</small>
+              </div>
+            )}
+
+            {purposeError && (
+              <div className="portal-feedback portal-feedback-error" role="alert">
+                {purposeError}
+              </div>
+            )}
+
+            <div className="portal-paste-actions">
+              <button
+                type="button"
+                className="portal-paste-cancel"
+                disabled={uploading}
+                onClick={() => setPendingUpload(null)}
+              >
+                Cancel
+              </button>
+              <button
+                ref={typeCardConfirmButton}
+                type="button"
+                className="portal-upload-button"
+                disabled={uploading}
+                onClick={() => void confirmUploadWithType()}
+              >
+                {uploading
+                  ? <><span className="portal-button-spinner" /> Uploading securely…</>
+                  : <>Upload file <PortalIcon name="arrow" size={16} /></>}
               </button>
             </div>
           </div>
