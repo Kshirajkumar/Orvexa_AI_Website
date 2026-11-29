@@ -89,7 +89,9 @@ function portalApiUrl(path: string) {
   return url.toString();
 }
 
-function PortalIcon({ name, size = 20 }: { name: 'arrow' | 'check' | 'file' | 'lock' | 'logout' | 'upload' | 'shield'; size?: number }) {
+type PortalIconName = 'arrow' | 'check' | 'file' | 'lock' | 'logout' | 'upload' | 'shield' | 'document' | 'table' | 'bank' | 'trend' | 'receipt' | 'home' | 'form' | 'alert' | 'folder' | 'edit';
+
+function PortalIcon({ name, size = 20 }: { name: PortalIconName; size?: number }) {
   const paths = {
     arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
     check: <path d="m5 12 4 4L19 6" />,
@@ -98,9 +100,37 @@ function PortalIcon({ name, size = 20 }: { name: 'arrow' | 'check' | 'file' | 'l
     logout: <><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
     upload: <><path d="M12 16V4m0 0L7 9m5-5 5 5" /><path d="M4 16v4h16v-4" /></>,
     shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>,
+    document: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 12h6M9 16h6" /></>,
+    table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16M15 4v16" /></>,
+    bank: <><path d="m3 9 9-6 9 6M4 21h16M6 10v7M10 10v7M14 10v7M18 10v7" /></>,
+    trend: <><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>,
+    receipt: <><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z" /><path d="M9 7h6M9 11h6M9 15h4" /></>,
+    home: <><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10M9 20v-6h6v6" /></>,
+    form: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V2.8h6V4M9 10h6M9 14h6M9 18h3" /></>,
+    alert: <><path d="M12 3 2 20h20z" /><path d="M12 10v5M12 18h.01" /></>,
+    folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+    edit: <><path d="M3 21l3.6-.8L18.5 8.3 15.7 5.5 3.8 17.4z" /><path d="M14 7l3 3" /></>,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
+
+const PURPOSE_ICONS: Record<string, PortalIconName> = {
+  FORM16: 'document',
+  SALARY_SLIPS: 'document',
+  AIS: 'table',
+  TIS: 'table',
+  FORM_26AS: 'table',
+  BANK_STATEMENT: 'bank',
+  BANK_INTEREST: 'bank',
+  CAPITAL_GAINS: 'trend',
+  DEDUCTION_PROOF: 'receipt',
+  HOME_LOAN: 'home',
+  ITR1: 'form',
+  ITR2: 'form',
+  NOTICE: 'alert',
+  OTHER_TAX_DOCUMENT: 'folder',
+  CUSTOM: 'edit',
+};
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -1155,9 +1185,9 @@ export function ClientPortalPage() {
               Choose the type so your practice can route this document correctly. Pick a common type or describe your own.
             </p>
 
-            <div className="portal-paste-file-box portal-type-file">
-              <span className="portal-paste-file-badge" aria-hidden="true">
-                <PortalIcon name="file" size={22} />
+            <div className="portal-type-file">
+              <span className="portal-type-file-badge" aria-hidden="true">
+                <PortalIcon name="file" size={20} />
                 <span>{getFileExtension(pendingUpload.file.name).replace('.', '').toUpperCase() || 'FILE'}</span>
               </span>
               <div className="portal-paste-file-meta">
@@ -1166,20 +1196,28 @@ export function ClientPortalPage() {
               </div>
             </div>
 
-            <div className="portal-type-grid" role="radiogroup" aria-label="Document type">
-              {DEFAULT_UPLOAD_PURPOSES.map((purpose) => (
-                <button
-                  key={purpose.code}
-                  type="button"
-                  role="radio"
-                  aria-checked={purposeCode === purpose.code}
-                  className={'portal-type-option' + (purposeCode === purpose.code ? ' is-selected' : '')}
-                  disabled={uploading}
-                  onClick={() => { setPurposeCode(purpose.code); setPurposeError(''); }}
-                >
-                  {purpose.label}
-                </button>
-              ))}
+            <div className="portal-type-label-row">
+              <span className="portal-type-label">Document type</span>
+              <span className="portal-type-required">Required</span>
+            </div>
+            <div className="portal-type-grid" role="group" aria-label="Document type">
+              {DEFAULT_UPLOAD_PURPOSES.map((purpose) => {
+                const selected = purposeCode === purpose.code;
+                return (
+                  <button
+                    key={purpose.code}
+                    type="button"
+                    aria-pressed={selected}
+                    className={'portal-type-option' + (selected ? ' is-selected' : '')}
+                    disabled={uploading}
+                    onClick={() => { setPurposeCode(purpose.code); setPurposeError(''); }}
+                  >
+                    <span className="portal-type-option-icon"><PortalIcon name={PURPOSE_ICONS[purpose.code] || 'file'} size={18} /></span>
+                    <span className="portal-type-option-label">{purpose.label}</span>
+                    <span className="portal-type-option-check" aria-hidden="true"><PortalIcon name="check" size={12} /></span>
+                  </button>
+                );
+              })}
             </div>
 
             {purposeCode === 'CUSTOM' && (

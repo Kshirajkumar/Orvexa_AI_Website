@@ -601,57 +601,155 @@
 
 /* Document type selection card */
 .portal-type-card {
-  width: min(520px, 100%);
+  width: min(560px, 100%);
+  padding: 26px;
 }
 
 .portal-type-intro {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   color: var(--portal-muted);
   font-size: 12.5px;
   line-height: 1.6;
 }
 
 .portal-type-file {
-  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--portal-line);
+  border-radius: 12px;
+  background: #f6f8fc;
+}
+
+.portal-type-file-badge {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 1px solid #dce4ff;
+  border-radius: 11px;
+  color: var(--portal-blue);
+  background: #edf1ff;
+}
+
+.portal-type-file-badge span {
+  font: 600 8px 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+}
+
+.portal-type-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.portal-type-label {
+  color: #354761;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+
+.portal-type-required {
+  color: var(--portal-muted);
+  font: 500 9px 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .portal-type-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 236px;
+  gap: 9px;
+  max-height: 268px;
   padding: 2px;
   overflow-y: auto;
 }
 
 .portal-type-option {
-  min-height: 42px;
-  padding: 0 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 12px;
   border: 1px solid var(--portal-line);
-  border-radius: 10px;
+  border-radius: 11px;
   color: var(--portal-ink);
   background: white;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: border-color .2s, background .2s, color .2s, box-shadow .2s;
+  transition: border-color .2s, background .2s, color .2s, box-shadow .2s, transform .2s;
 }
 
 .portal-type-option:hover:not(:disabled) {
   border-color: #aab8d2;
   background: #f5f7fb;
+  transform: translateY(-1px);
+}
+
+.portal-type-option-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border: 1px solid #e1e8f5;
+  border-radius: 9px;
+  color: #4a5f80;
+  background: #f3f6fc;
+  transition: color .2s, background .2s, border-color .2s;
+}
+
+.portal-type-option-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.portal-type-option-check {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: var(--portal-blue);
+  opacity: 0;
+  transform: scale(.6);
+  transition: opacity .18s, transform .18s;
 }
 
 .portal-type-option.is-selected {
   border-color: var(--portal-blue);
-  color: var(--portal-blue);
+  color: var(--portal-blue-dark);
   background: var(--portal-soft-blue);
   box-shadow: 0 0 0 2px rgba(49, 87, 232, .14);
 }
 
+.portal-type-option.is-selected .portal-type-option-icon {
+  border-color: #c4d0ff;
+  color: var(--portal-blue);
+  background: white;
+}
+
+.portal-type-option.is-selected .portal-type-option-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
 .portal-type-option:focus-visible {
-  outline: 3px solid rgba(49, 87, 232, .28);
+  outline: 2px solid var(--portal-blue);
   outline-offset: 2px;
 }
 
@@ -661,7 +759,7 @@
 }
 
 .portal-type-custom {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .portal-type-custom label {
@@ -674,10 +772,10 @@
 
 .portal-type-custom input {
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   padding: 0 13px;
   border: 1px solid #d9e1ec;
-  border-radius: 9px;
+  border-radius: 10px;
   outline: 0;
   color: var(--portal-ink);
   background: white;
@@ -697,6 +795,22 @@
   font: 500 10px 'IBM Plex Mono', monospace;
 }
 
+.client-portal[data-theme="dark"] .portal-type-file {
+  border-color: #293852;
+  background: #111b31;
+}
+
+.client-portal[data-theme="dark"] .portal-type-file-badge {
+  border-color: #2a3c61;
+  color: #9aafff;
+  background: #172541;
+}
+
+.client-portal[data-theme="dark"] .portal-type-label,
+.client-portal[data-theme="dark"] .portal-type-custom label {
+  color: #c3d0ea;
+}
+
 .client-portal[data-theme="dark"] .portal-type-option {
   border-color: #33425f;
   color: #dce5f8;
@@ -708,15 +822,23 @@
   background: #162341;
 }
 
+.client-portal[data-theme="dark"] .portal-type-option-icon {
+  border-color: #2a3c61;
+  color: #9fb0d6;
+  background: #0d1730;
+}
+
 .client-portal[data-theme="dark"] .portal-type-option.is-selected {
   border-color: var(--portal-blue);
-  color: #9aafff;
+  color: #cdd8ff;
   background: #172541;
   box-shadow: 0 0 0 2px rgba(141, 164, 255, .22);
 }
 
-.client-portal[data-theme="dark"] .portal-type-custom label {
-  color: #c3d0ea;
+.client-portal[data-theme="dark"] .portal-type-option.is-selected .portal-type-option-icon {
+  border-color: #3a4f8a;
+  color: #9aafff;
+  background: #0d1730;
 }
 
 .client-portal[data-theme="dark"] .portal-type-custom input {
@@ -726,8 +848,9 @@
 }
 
 @media (max-width: 480px) {
+  .portal-type-card { padding: 20px; }
   .portal-type-grid {
     grid-template-columns: 1fr;
-    max-height: 220px;
+    max-height: 240px;
   }
 }
