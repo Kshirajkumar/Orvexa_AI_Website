@@ -7,6 +7,8 @@ import { ClientPortalPage } from './portal/ClientPortalPage';
 import siteMetadata from '../site-pages.json';
 import './styles.css';
 
+const WEBSITE_API_ORIGIN = 'https://orvexa-ai-8vbc.onrender.com';
+
 type IconName =
   | 'arrow'
   | 'calendar'
@@ -443,8 +445,6 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const researchRedirectTimer = useRef<number | null>(null);
-  const endpoint = import.meta.env.VITE_WAITLIST_ENDPOINT?.trim();
-
   useEffect(() => {
     if (state !== 'success' || !successEmail || researchDismissed) return;
 
@@ -544,37 +544,26 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
     }
     const email = String(data.email).trim().toLowerCase();
     try {
-      if (endpoint) {
-        const response = await fetch(endpoint, {
+      if (isSupabaseConfigured) {
+        const response = await fetch(`${WEBSITE_API_ORIGIN}/api/v1/public/website/waitlist`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...data, email, role: 'CA (Chartered Accountant)' })
+          body: JSON.stringify({
+            name: String(data.name).trim(),
+            email,
+            country: String(data.country).trim(),
+            consent: data.consent === 'true'
+          })
         });
-        if (!response.ok) throw new Error('The waitlist service could not accept your request. Please try again.');
-        const result = response.headers.get('content-type')?.includes('application/json')
-          ? await response.json() as { alreadyJoined?: unknown }
-          : null;
+        const result = await response.json() as { alreadyJoined?: unknown; message?: unknown };
+        if (!response.ok) {
+          throw new Error(typeof result.message === 'string' ? result.message : 'The waitlist service could not accept your request. Please try again.');
+        }
         const duplicate = result?.alreadyJoined === true;
         setAlreadyJoined(duplicate);
         setMessage(duplicate
           ? 'This email address is already on our waitlist. No need to join again.'
           : 'Your details have been sent securely. We’ll be in touch when there’s news to share.');
-      } else if (supabase) {
-        const { data: inserted, error } = await supabase.rpc('join_website_waitlist', {
-          p_email: email,
-          p_consent: data.consent === 'true',
-          p_name: String(data.name).trim(),
-          p_country: String(data.country).trim()
-        });
-        if (error) throw new Error('We couldn’t save your request. Please try again in a moment.');
-        if (typeof inserted !== 'boolean') {
-          throw new Error('The waitlist service needs an update. Please try again later.');
-        }
-        const duplicate = !inserted;
-        setAlreadyJoined(duplicate);
-        setMessage(duplicate
-          ? 'This email address is already on our waitlist. No need to join again.'
-          : 'You’re on the waitlist. We’ll share a thoughtful update when there’s meaningful news.');
       } else {
         const saved = JSON.parse(localStorage.getItem('taxflow_waitlist_demo') || '[]') as Array<Record<string, FormDataEntryValue>>;
         const duplicate = saved.some((entry) => String(entry.email).trim().toLowerCase() === email);
@@ -757,11 +746,9 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
         <span className="arrow" aria-hidden="true">→</span>
       </button>
       <p className="form-disclaimer">
-        {endpoint
-          ? 'Your information is used only to respond to this request.'
-          : isSupabaseConfigured
-            ? 'Your details are stored securely in our Supabase waitlist. We use them only for the updates you consented to.'
-            : 'Preview mode: requests stay in this browser only and are not transmitted.'}
+        {isSupabaseConfigured
+          ? 'Your details are stored securely for the waitlist updates you consented to.'
+          : 'Preview mode: requests stay in this browser only and are not transmitted.'}
       </p>
       {message && state === 'error' && (
         <p className="form-message form-error" aria-live="polite" role="alert">
@@ -954,14 +941,21 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
     };
 
     try {
-      if (supabase) {
-        const { error } = await supabase.from('validation_survey').insert(payload);
-        if (error?.code === '23505') {
+      if (isSupabaseConfigured) {
+        const response = await fetch(`${WEBSITE_API_ORIGIN}/api/v1/public/website/research`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json() as { code?: unknown; message?: unknown };
+        if (response.status === 409 || result.code === 'SURVEY_ALREADY_SUBMITTED') {
           setStatus('already');
-          setMessage('A response has already been saved for this email address. Contact us if you need to update it.');
+          setMessage(typeof result.message === 'string' ? result.message : 'A response has already been saved for this email address. Contact us if you need to update it.');
           return;
         }
-        if (error) throw new Error('We couldn’t save your responses. Please try again in a moment.');
+        if (!response.ok) {
+          throw new Error(typeof result.message === 'string' ? result.message : 'We couldn’t save your responses. Please try again in a moment.');
+        }
         setStatus('success');
         setMessage('Thank you. Your answers will help shape what we build next.');
       } else {

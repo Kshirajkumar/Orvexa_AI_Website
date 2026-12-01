@@ -23,17 +23,20 @@ Vite prints the local URL (normally `http://127.0.0.1:5174`). Pages are `/`, `/p
 The website uses the same Supabase project as the TaxFlow app. The marketing waitlist uses its own `public.website_waitlist` table. The separate `/portal` page uses Supabase Auth for invited clients and sends file bytes to the Taxflow backend; it does not read Supabase Storage directly from the browser.
 
 1. In the existing TaxFlow Supabase project, open **SQL Editor → New query**.
-2. Run the complete migration in [`supabase/website_waitlist.sql`](./supabase/website_waitlist.sql). It creates the waitlist table and indexes, validates consent and submitted fields, and exposes a narrowly scoped RPC function. Anonymous website visitors can submit but cannot read or edit waitlist records. The migration is safe to re-run. It removes the former `firm` and `team_size` columns and their stored values; export anything you need to keep before running it.
-3. Run [`supabase/validation_survey.sql`](./supabase/validation_survey.sql) to create the product research survey table. Anonymous visitors can insert responses only when research consent is recorded; they cannot read or edit survey records. After a successful waitlist submission, an optional invitation links to `/research`; its 8-second redirect can be cancelled with **Ignore**. The survey opens only after the visitor selects its start button.
-4. In **Project Settings → API Keys**, copy that project's **Project URL** and **Publishable key**. Do not use the secret key.
-5. Copy `.env.example` to `.env.local` and set:
+2. Run the complete migration in [`supabase/website_waitlist.sql`](./supabase/website_waitlist.sql). It creates the waitlist table and indexes and validates consent and submitted fields. The backend-only RPC prevents browser clients from bypassing API protections. The migration is safe to re-run. It removes the former `firm` and `team_size` columns and their stored values; export anything you need to keep before running it.
+3. Run [`supabase/validation_survey.sql`](./supabase/validation_survey.sql) to create the product research survey table. Only the server role can insert responses; browser clients cannot read or write survey records. After a successful waitlist submission, an optional invitation links to `/research`; its 8-second redirect can be cancelled with **Ignore**. The survey opens only after the visitor selects its start button.
+4. Run [`supabase/website_email_outbox.sql`](./supabase/website_email_outbox.sql) after both tables exist. It stores the complete waitlist and survey email templates in a private table, queues one message only after a new consented waitlist row or completed survey is inserted, and grants queue processing only to the backend server role. Existing rows are not changed or resent.
+5. Apply `Orvexa_AI/services/backend/db/create_api_rate_limits.sql` in the same project so the backend can enforce distributed public-submission limits.
+6. In **Project Settings → API Keys**, copy that project's **Project URL** and **Publishable key**. Do not use the secret key.
+7. Copy `.env.example` to `.env.local` and set:
 
    ```dotenv
    SUPABASE_URL=the-existing-project-url
    SUPABASE_PUBLISHABLE_KEY=the-existing-project-publishable-key
    ```
 
-6. Restart the local Vite server. Without these public settings, the forms clearly label submissions as browser-only preview data; they do not claim they were sent.
+8. Deploy the backend from `Orvexa_AI/services/backend` and configure its Supabase URL and server-only secret key, plus `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Use a sender address on a verified Resend domain in production; never set the secret key or Resend credentials in Vercel or the website's `.env.local`. The worker retries delivery and uses Resend idempotency keys to avoid duplicate sends during recovery.
+9. Restart the local Vite server. Without the public Supabase settings, the forms clearly label submissions as browser-only preview data; they do not claim they were sent.
 
 ## Configure the client portal
 
@@ -47,9 +50,7 @@ Portal invitation links are one-time and expire after 30 days; the invitation ta
 
 For Vercel, use the names `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` without the `VITE_` prefix, and set their type to **Config** when asked. Vite's build configuration explicitly passes only these two named public values to the browser; it does not expose other `SUPABASE_*` variables. The Supabase URL and publishable key are public browser configuration—not secrets—so they will be present in the deployed JavaScript. Never use `SUPABASE_SECRET_KEY` here. Remove any old `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, or `SUPABASE_ANON_KEY` entries from Vercel after adding the replacement variables.
 
-The form requires a name, email, country, and consent. The role is fixed to CA (Chartered Accountant); country is limited to India, the United States, the United Arab Emirates, Singapore, and the United Kingdom. The RPC reports whether it inserted a row or found the same email already on the list. This reveals waitlist membership for an email submitted to the public form. The RPC stores a submission; it does not send an email. Add a server-side email provider or Supabase Edge Function separately if email notifications are required.
-
-An optional `VITE_WAITLIST_ENDPOINT` can be used instead of Supabase RPC; if set, it takes precedence and must be an HTTPS endpoint that accepts the waitlist JSON fields. To show the duplicate state, return JSON with `alreadyJoined: true` when the submitted email already exists. Never put private credentials in a `VITE_*` variable.
+The form requires a name, email, country, and consent. The role is fixed to CA (Chartered Accountant); country is limited to India, the United States, the United Arab Emirates, Singapore, and the United Kingdom. Waitlist and survey submissions are sent to the backend API, which validates fields, applies shared IP/email rate limits, and uses its server-only Supabase key. Duplicate waitlist submissions are reported without creating another row. Email delivery is queued by database triggers and sent by the server-side backend worker; a database insert is not reported as an email delivery guarantee.
 
 Waitlist entries can be managed from the existing project's Supabase dashboard or SQL Editor by an authorized administrator. Do not grant public `SELECT` access or place the service-role key in frontend code.
 
@@ -92,6 +93,6 @@ The theme toggle supports light and dark mode, remembers the selection in this b
 
 The product page distinguishes the PRD's vision and roadmap from the current working demo. Workflow comparisons are qualitative and do not claim measured time savings or accuracy results. No customer logos, security certifications, or product capabilities beyond the PRD are asserted.
 
-**Before launch:** consider abuse/rate-limit protection (such as CAPTCHA) for the public submission function, configure a retention process for submitted personal data, and test the production waitlist with the deployed domain. Never expose `SUPABASE_SECRET_KEY` in any `VITE_*` setting.
+**Before launch:** consider CAPTCHA as additional abuse protection, configure a retention process for submitted personal data, and test the production waitlist with the deployed domain. Never expose `SUPABASE_SECRET_KEY` in any `VITE_*` setting.
 
 Search metadata, structured data, sitemap entries, the human-readable `/sitemap` directory, and `llms.txt` describe the actual pages and product status. These help crawlers understand the site but cannot guarantee search rankings, AI citations, or product recommendations.

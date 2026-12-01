@@ -146,10 +146,10 @@ end;
 $$;
 
 revoke all on function public.join_website_waitlist(text, boolean, text, text) from public, anon, authenticated;
-grant execute on function public.join_website_waitlist(text, boolean, text, text) to anon, authenticated;
+grant execute on function public.join_website_waitlist(text, boolean, text, text) to service_role;
 revoke all on function public.normalize_website_waitlist_entry() from public, anon, authenticated;
 
 comment on table public.website_waitlist is
-  'Marketing-site waitlist submissions. Public clients submit through a validation function and cannot read or change entries.';
+  'Marketing-site waitlist submissions. Public clients submit through the rate-limited backend and cannot read or change entries.';
 
 commit;

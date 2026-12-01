@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_WAITLIST_ENDPOINT?: string;
   readonly DEV: boolean;
 }
 

@@ -65,11 +65,6 @@ alter table public.validation_survey
 alter table public.validation_survey enable row level security;
 
 drop policy if exists "Public can insert validation survey" on public.validation_survey;
-create policy "Public can insert validation survey"
-  on public.validation_survey
-  for insert
-  to anon, authenticated
-  with check (true);
 
 drop policy if exists "Public cannot read validation survey" on public.validation_survey;
 create policy "Public cannot read validation survey"
@@ -79,7 +74,7 @@ create policy "Public cannot read validation survey"
   using (false);
 
 revoke all on table public.validation_survey from public, anon, authenticated;
-grant insert on table public.validation_survey to anon, authenticated;
+grant insert on table public.validation_survey to service_role;
 
 create unique index if not exists validation_survey_email_lower_uidx
   on public.validation_survey (lower(email));
@@ -94,7 +89,7 @@ create index if not exists validation_survey_pilot_interest_idx
   on public.validation_survey (pilot_interest);
 
 comment on table public.validation_survey is
-  'Consented product validation survey responses linked to waitlist by email. Public insert only, no public read.';
+  'Consented product validation survey responses linked to waitlist by email. Server-side submissions only; no public read.';
 
 create or replace function public.update_validation_survey_updated_at()
 returns trigger
