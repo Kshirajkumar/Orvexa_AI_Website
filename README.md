@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Vite prints the local URL (normally `http://127.0.0.1:5174`). Pages are `/`, `/product`, `/workflow-comparison`, `/get-app`, `/waitlist`, `/portal`, `/privacy`, `/terms`, and `/sitemap`. Unknown paths show the branded 404 page.
+Vite prints the local URL (normally `http://127.0.0.1:5174`). Pages are `/`, `/product`, `/workflow-comparison`, `/get-app`, `/waitlist`, `/research`, `/portal`, `/privacy`, `/terms`, and `/sitemap`. Unknown paths show the branded 404 page.
 
 ## Product and workflow pages
 
@@ -24,15 +24,16 @@ The website uses the same Supabase project as the TaxFlow app. The marketing wai
 
 1. In the existing TaxFlow Supabase project, open **SQL Editor → New query**.
 2. Run the complete migration in [`supabase/website_waitlist.sql`](./supabase/website_waitlist.sql). It creates the waitlist table and indexes, validates consent and submitted fields, and exposes a narrowly scoped RPC function. Anonymous website visitors can submit but cannot read or edit waitlist records. The migration is safe to re-run. It removes the former `firm` and `team_size` columns and their stored values; export anything you need to keep before running it.
-3. In **Project Settings → API Keys**, copy that project's **Project URL** and **Publishable key**. Do not use the secret key.
-4. Copy `.env.example` to `.env.local` and set:
+3. Run [`supabase/validation_survey.sql`](./supabase/validation_survey.sql) to create the product research survey table. Anonymous visitors can insert responses only when research consent is recorded; they cannot read or edit survey records. After a successful waitlist submission, an optional invitation links to `/research`; its 8-second redirect can be cancelled with **Ignore**. The survey opens only after the visitor selects its start button.
+4. In **Project Settings → API Keys**, copy that project's **Project URL** and **Publishable key**. Do not use the secret key.
+5. Copy `.env.example` to `.env.local` and set:
 
    ```dotenv
    SUPABASE_URL=the-existing-project-url
    SUPABASE_PUBLISHABLE_KEY=the-existing-project-publishable-key
    ```
 
-5. Restart the local Vite server. Without these public settings, the form clearly labels submissions as browser-only preview data; it does not claim they were sent.
+6. Restart the local Vite server. Without these public settings, the forms clearly label submissions as browser-only preview data; they do not claim they were sent.
 
 ## Configure the client portal
 

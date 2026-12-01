@@ -57,12 +57,23 @@
       "indexable": true
     },
     {
+      "path": "/research",
+      "slug": "research",
+      "title": "Shape Orvexa AI — Product Research Survey",
+      "description": "Help us build the right product for your practice. Share your workflow, pain points, and pricing expectations in a 3-minute survey.",
+      "summary": "A short research survey for Chartered Accountants to help Orvexa AI prioritize features, validate pricing, and design workflows that fit real practice needs.",
+      "topics": ["Product research", "CA workflow survey", "Tax software pricing", "Feature prioritization"],
+      "section": "Get started",
+      "imageAlt": "Screenshot of the Orvexa AI research survey page.",
+      "indexable": true
+    },
+    {
       "path": "/privacy",
       "slug": "privacy",
       "title": "Orvexa AI privacy notice",
-      "description": "Read how the Orvexa AI website, waitlist, Vercel analytics, and invited-client portal collect and handle information.",
-      "summary": "The privacy notice explains waitlist data, client-portal document handling, Vercel analytics and performance measurements, service providers, and visitor choices.",
-      "topics": ["Tax software privacy", "Website analytics", "Web performance data", "Waitlist data", "Client portal", "Document handling"],
+      "description": "Read how the Orvexa AI website, waitlist, product research survey, Vercel analytics, and invited-client portal collect and handle information.",
+      "summary": "The privacy notice explains waitlist and survey responses, client-portal document handling, Vercel analytics and performance measurements, service providers, and visitor choices.",
+      "topics": ["Tax software privacy", "Product research", "Survey data", "Website analytics", "Web performance data", "Waitlist data", "Client portal", "Document handling"],
       "section": "Trust and policies",
       "imageAlt": "Screenshot of the Orvexa AI privacy notice page.",
       "indexable": true

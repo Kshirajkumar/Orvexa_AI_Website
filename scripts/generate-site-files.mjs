@@ -88,7 +88,7 @@ ${pageLinks(['/', '/product', '/workflow-comparison', '/get-app'])}
 
 ## Access and policies
 
-${pageLinks(['/waitlist', '/portal', '/privacy', '/terms'])}
+${pageLinks(['/waitlist', '/research', '/portal', '/privacy', '/terms'])}
 
 The client portal is a private destination for clients invited by a practice; it is not public signup.
 

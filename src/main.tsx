@@ -373,6 +373,7 @@ function Header({ productPage = false }: { productPage?: boolean }) {
         <a className="nav-product" href="/product" onClick={() => setMenuOpen(false)}>Product details</a>
         <a className="nav-comparison" href="/workflow-comparison" onClick={() => setMenuOpen(false)}>Compare workflows</a>
         <a className="nav-get-app" href="/get-app" onClick={() => setMenuOpen(false)}>Get the app</a>
+        <a className="nav-research" href="/research" onClick={() => setMenuOpen(false)}>Research</a>
         <a className="nav-portal" href="/portal" onClick={() => setMenuOpen(false)}>Client portal</a>
         <ThemeToggle />
         <a className="nav-cta" href="/waitlist" onClick={() => setMenuOpen(false)}>
@@ -432,13 +433,39 @@ function DashboardPreview() {
 function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
   const [state, setState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
+  const [successEmail, setSuccessEmail] = useState('');
   const [alreadyJoined, setAlreadyJoined] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'email' | 'country' | 'consent', string>>>({});
   const [validationAttempt, setValidationAttempt] = useState(0);
+  const [researchCountdown, setResearchCountdown] = useState<number | null>(null);
+  const [researchDismissed, setResearchDismissed] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const researchRedirectTimer = useRef<number | null>(null);
   const endpoint = import.meta.env.VITE_WAITLIST_ENDPOINT?.trim();
+
+  useEffect(() => {
+    if (state !== 'success' || !successEmail || researchDismissed) return;
+
+    let remaining = 8;
+    setResearchCountdown(remaining);
+    const timer = window.setInterval(() => {
+      remaining -= 1;
+      setResearchCountdown(remaining);
+      if (remaining === 0) {
+        window.clearInterval(timer);
+        researchRedirectTimer.current = null;
+        window.location.assign(`/research?email=${encodeURIComponent(successEmail)}`);
+      }
+    }, 1000);
+    researchRedirectTimer.current = timer;
+
+    return () => {
+      window.clearInterval(timer);
+      if (researchRedirectTimer.current === timer) researchRedirectTimer.current = null;
+    };
+  }, [state, successEmail, researchDismissed]);
 
   useEffect(() => {
     if (!validationAttempt) return;
@@ -471,6 +498,15 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
     });
   }, [validationAttempt]);
 
+  function dismissResearchPrompt() {
+    if (researchRedirectTimer.current !== null) {
+      window.clearInterval(researchRedirectTimer.current);
+      researchRedirectTimer.current = null;
+    }
+    setResearchCountdown(null);
+    setResearchDismissed(true);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -500,6 +536,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
     const data = Object.fromEntries(new FormData(form).entries());
     if (data.website) {
       setState('success');
+      setSuccessEmail('');
       setMessage('Thanks. If you are a real visitor, your request can be submitted using the form.');
       form.reset();
       setConsentChecked(false);
@@ -550,6 +587,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
           ? 'This email address is already on this browser’s preview list.'
       : 'Thanks for your interest. This preview saved your request in this browser only; it has not been sent to Orvexa.');
       }
+      setSuccessEmail(email);
       setState('success');
       form.reset();
       setConsentChecked(false);
@@ -562,19 +600,47 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
 
   if (state === 'success') {
     return (
-      <div className="waitlist-success-panel" role="status" aria-live="polite">
+      <div className="waitlist-success-panel">
         <div className="celebration-confetti" aria-hidden="true">
           {Array.from({ length: 16 }, (_, index) => <i key={index} style={{ '--particle-index': index } as React.CSSProperties} />)}
         </div>
-        <div className="success-emblem" aria-hidden="true">
-          <span className="success-emblem-ring" />
-          <span className="success-emblem-core"><Icon name="check" size={28} /></span>
+        <div className="waitlist-success-message" role="status" aria-live="polite">
+          <div className="success-emblem" aria-hidden="true">
+            <span className="success-emblem-ring" />
+            <span className="success-emblem-core"><Icon name="check" size={28} /></span>
+          </div>
+          <span className="eyebrow"><span className="status-dot-live" /> {alreadyJoined ? 'ALREADY ON THE WAITLIST' : 'EARLY ACCESS REQUEST RECEIVED'}</span>
+          <h3>{alreadyJoined ? 'You’re already on the list.' : 'You’re on the list.'}</h3>
+          <p>{message}</p>
+          <div className="success-next-step"><span><Icon name={alreadyJoined ? 'check' : 'mail'} size={17} /></span><p><strong>{alreadyJoined ? 'You’re all set' : 'What happens next'}</strong><br />{alreadyJoined ? 'There’s no need to submit this email again.' : 'We’ll email you when there’s a meaningful early-access update.'}</p></div>
         </div>
-        <span className="eyebrow"><span className="status-dot-live" /> {alreadyJoined ? 'ALREADY ON THE WAITLIST' : 'EARLY ACCESS REQUEST RECEIVED'}</span>
-        <h3>{alreadyJoined ? 'You’re already on the list.' : 'You’re on the list.'}</h3>
-        <p>{message}</p>
-        <div className="success-next-step"><span><Icon name={alreadyJoined ? 'check' : 'mail'} size={17} /></span><p><strong>{alreadyJoined ? 'You’re all set' : 'What happens next'}</strong><br />{alreadyJoined ? 'There’s no need to submit this email again.' : 'We’ll email you when there’s a meaningful early-access update.'}</p></div>
-      <a className="success-home-link" href="/">Back to Orvexa <Icon name="arrow" size={16} /></a>
+        {successEmail && (
+          researchDismissed ? (
+            <p className="research-dismissed-message" role="status">No problem — you’re all set.</p>
+          ) : (
+            <section className="research-invitation" aria-labelledby="research-invitation-title">
+              <div className="research-invitation-heading">
+                <span className="research-invitation-icon"><Icon name="spark" size={18} /></span>
+                <div>
+                  <span className="eyebrow">OPTIONAL · 3 MINUTES</span>
+                  <h4 id="research-invitation-title">Help us build the right tool for your practice.</h4>
+                </div>
+              </div>
+              <p>Share what matters in your day-to-day work and help shape what we build next.</p>
+              <div className="research-countdown" role="timer" aria-label={`Opening the survey in ${researchCountdown ?? 8} seconds`}>
+                <span className="research-countdown-dot" />
+                Opening the survey in <strong key={researchCountdown ?? 8}>{researchCountdown ?? 8}</strong> seconds
+              </div>
+              <div className="research-invitation-actions">
+                <a className="button button-dark research-invitation-continue" href={`/research?email=${encodeURIComponent(successEmail)}`}>
+                  Continue to survey <Icon name="arrow" size={16} />
+                </a>
+                <button className="research-ignore-button" type="button" onClick={dismissResearchPrompt}>Ignore</button>
+              </div>
+            </section>
+          )
+        )}
+        <a className="success-home-link" href="/">Back to Orvexa <Icon name="arrow" size={16} /></a>
       </div>
     );
   }
@@ -674,9 +740,9 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
             aria-invalid={Boolean(fieldErrors.consent)}
             aria-describedby={fieldErrors.consent ? 'waitlist-consent-error' : undefined}
             onChange={(event) => {
-              if (!validationAttempt) return;
               const checked = event.currentTarget.checked;
               setConsentChecked(checked);
+              if (!validationAttempt) return;
               setFieldErrors((current) => ({ ...current, consent: checked ? undefined : 'Consent is required to join the waitlist.' }));
             }}
           />
@@ -706,43 +772,434 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
   );
 }
 
+type ResearchAnswers = {
+  email: string;
+  researchConsent: boolean;
+  firmSize: string;
+  monthlyClients: string;
+  monthlyPages: string;
+  currentTools: string[];
+  currentToolsOther: string;
+  currentMonthlySpend: string;
+  painPoints: Record<string, { severity: number; hours: string }>;
+  decisionAuthority: string;
+  pilotInterest: string;
+  maxMonthlyBudget: string;
+  peakMultiplier: string;
+  documentMix: Record<string, string>;
+  whatsappUsage: string;
+  whatsappMessagesMonth: string;
+  teamRoles: Record<string, string>;
+  filingMethod: string;
+  preferredBilling: string;
+  persona: string;
+  yearsInPractice: string;
+  serviceMix: string[];
+  currentPracticeTool: string;
+  biggestTimeSink: string;
+  numPartners: string;
+  staffBreakdown: Record<string, string>;
+  multiLocation: string;
+  reviewProcess: string;
+  onboardingFlow: string;
+  userRole: string;
+  dailyTasks: string[];
+  hoursManualEntryWeek: string;
+  dailyTools: string;
+  recommendToPartner: string;
+  moduleInterest: string[];
+  dataResidency: string;
+  migrationPain: string;
+  referralSource: string;
+  interviewEmail: string;
+  npsScore: string;
+};
+
+const researchSteps = ['P0 · Practice snapshot', 'P1 · Workflow', 'Persona · Your role', 'P2 · Product fit'];
+const researchTools = ['Excel / Google Sheets', 'Tally or accounting software', 'Email', 'WhatsApp', 'Government portals', 'Other'];
+const researchServices = ['GST', 'Income tax', 'Accounting / bookkeeping', 'Audit', 'Payroll', 'Business advisory'];
+const researchModules = ['Document collection', 'Invoice review', 'Client portal', 'Compliance tracking', 'Team review', 'Client reminders'];
+const researchTasks = ['Document follow-up', 'Data entry', 'Checking totals', 'Preparing returns', 'Client communication', 'Reviewing team work'];
+const researchPainPoints = [
+  { id: 'document_chasing', label: 'Chasing clients for missing documents' },
+  { id: 'manual_data_entry', label: 'Entering information from documents' },
+  { id: 'review_errors', label: 'Finding errors across documents' },
+  { id: 'filing_deadlines', label: 'Keeping work on track during filing season' }
+];
+
+function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<ResearchAnswers>(() => ({
+    email: initialEmail.trim().slice(0, 254),
+    researchConsent: false,
+    firmSize: '',
+    monthlyClients: '',
+    monthlyPages: '',
+    currentTools: [],
+    currentToolsOther: '',
+    currentMonthlySpend: '',
+    painPoints: Object.fromEntries(researchPainPoints.map(({ id }) => [id, { severity: 0, hours: '' }])),
+    decisionAuthority: '',
+    pilotInterest: '',
+    maxMonthlyBudget: '',
+    peakMultiplier: '',
+    documentMix: {},
+    whatsappUsage: '',
+    whatsappMessagesMonth: '',
+    teamRoles: {},
+    filingMethod: '',
+    preferredBilling: '',
+    persona: '',
+    yearsInPractice: '',
+    serviceMix: [],
+    currentPracticeTool: '',
+    biggestTimeSink: '',
+    numPartners: '',
+    staffBreakdown: {},
+    multiLocation: '',
+    reviewProcess: '',
+    onboardingFlow: '',
+    userRole: '',
+    dailyTasks: [],
+    hoursManualEntryWeek: '',
+    dailyTools: '',
+    recommendToPartner: '',
+    moduleInterest: [],
+    dataResidency: '',
+    migrationPain: '',
+    referralSource: '',
+    interviewEmail: '',
+    npsScore: ''
+  }));
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'already' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    setAnswers((current) => ({ ...current, email: initialEmail.trim().slice(0, 254) }));
+  }, [initialEmail]);
+
+  function update<K extends keyof ResearchAnswers>(key: K, value: ResearchAnswers[K]) {
+    setAnswers((current) => ({ ...current, [key]: value }));
+  }
+
+  function toggleChoice(key: 'currentTools' | 'serviceMix' | 'dailyTasks' | 'moduleInterest', choice: string) {
+    const selected = answers[key];
+    update(key, selected.includes(choice) ? selected.filter((item) => item !== choice) : [...selected, choice]);
+  }
+
+  function advance() {
+    if (!formRef.current?.reportValidity()) return;
+    setStep((current) => Math.min(current + 1, researchSteps.length - 1));
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step < researchSteps.length - 1) {
+      advance();
+      return;
+    }
+    if (!formRef.current?.reportValidity()) return;
+
+    setStatus('submitting');
+    setMessage('');
+    const optionalNumber = (value: string) => value === '' ? null : Number(value);
+    const numericRecord = (record: Record<string, string>) => Object.fromEntries(
+      Object.entries(record).filter(([, value]) => value !== '').map(([key, value]) => [key, Number(value)])
+    );
+    const payload = {
+      email: answers.email.trim().toLowerCase(),
+      research_consent: answers.researchConsent,
+      firm_size: answers.firmSize,
+      monthly_clients: Number(answers.monthlyClients),
+      monthly_pages: Number(answers.monthlyPages),
+      current_tools: answers.currentTools,
+      current_tools_other: answers.currentToolsOther.trim() || null,
+      current_monthly_spend: Number(answers.currentMonthlySpend),
+      pain_points: Object.entries(answers.painPoints)
+        .filter(([, point]) => point.severity > 0)
+        .map(([id, point]) => ({ id, severity: point.severity, hours: optionalNumber(point.hours) })),
+      decision_authority: answers.decisionAuthority,
+      pilot_interest: answers.pilotInterest,
+      peak_multiplier: optionalNumber(answers.peakMultiplier),
+      doc_type_mix: numericRecord(answers.documentMix),
+      whatsapp_usage: answers.whatsappUsage === '' ? null : answers.whatsappUsage === 'yes',
+      whatsapp_messages_month: optionalNumber(answers.whatsappMessagesMonth),
+      team_roles: numericRecord(answers.teamRoles),
+      filing_method: answers.filingMethod || null,
+      max_monthly_budget: optionalNumber(answers.maxMonthlyBudget),
+      preferred_billing: answers.preferredBilling || null,
+      module_interest: answers.moduleInterest,
+      data_residency: answers.dataResidency || null,
+      migration_pain: optionalNumber(answers.migrationPain),
+      referral_source: answers.referralSource.trim() || null,
+      interview_email: answers.interviewEmail.trim().toLowerCase() || null,
+      nps_score: optionalNumber(answers.npsScore),
+      years_in_practice: answers.persona === 'owner_partner' ? optionalNumber(answers.yearsInPractice) : null,
+      service_mix: answers.persona === 'owner_partner' ? answers.serviceMix : null,
+      current_practice_tool: answers.persona === 'owner_partner' ? answers.currentPracticeTool.trim() || null : null,
+      biggest_time_sink: answers.persona === 'owner_partner' ? answers.biggestTimeSink.trim() || null : null,
+      num_partners: answers.persona === 'owner_partner' ? optionalNumber(answers.numPartners) : null,
+      staff_breakdown: answers.persona === 'owner_partner' ? numericRecord(answers.staffBreakdown) : null,
+      multi_location: answers.persona === 'owner_partner' ? answers.multiLocation === '' ? null : answers.multiLocation === 'yes' : null,
+      review_process: answers.persona === 'owner_partner' ? answers.reviewProcess.trim() || null : null,
+      onboarding_flow: answers.persona === 'owner_partner' ? answers.onboardingFlow.trim() || null : null,
+      user_role: answers.persona === 'team_member' ? answers.userRole || null : null,
+      daily_tasks: answers.persona === 'team_member' ? answers.dailyTasks : null,
+      hours_manual_entry_week: answers.persona === 'team_member' ? optionalNumber(answers.hoursManualEntryWeek) : null,
+      daily_tools: answers.persona === 'team_member' ? answers.dailyTools.trim() || null : null,
+      recommend_to_partner: answers.persona === 'team_member' ? optionalNumber(answers.recommendToPartner) : null,
+      source: 'website',
+      completed_at: new Date().toISOString()
+    };
+
+    try {
+      if (supabase) {
+        const { error } = await supabase.from('validation_survey').insert(payload);
+        if (error?.code === '23505') {
+          setStatus('already');
+          setMessage('A response has already been saved for this email address. Contact us if you need to update it.');
+          return;
+        }
+        if (error) throw new Error('We couldn’t save your responses. Please try again in a moment.');
+        setStatus('success');
+        setMessage('Thank you. Your answers will help shape what we build next.');
+      } else {
+        const key = 'taxflow_validation_survey_demo';
+        const saved = JSON.parse(localStorage.getItem(key) || '[]') as Array<{ email?: string }>;
+        if (saved.some((entry) => entry.email?.trim().toLowerCase() === payload.email)) {
+          setStatus('already');
+          setMessage('A response for this email is already saved in this browser preview.');
+          return;
+        }
+        localStorage.setItem(key, JSON.stringify([...saved, payload]));
+        setStatus('success');
+        setMessage('Thank you. Your responses were saved in this browser preview only; they were not sent to Orvexa.');
+      }
+    } catch (error) {
+      console.error('Research survey submission failed:', error);
+      setStatus('error');
+      setMessage(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+    }
+  }
+
+  if (status === 'success' || status === 'already') {
+    const succeeded = status === 'success';
+    return (
+      <div className={`research-survey-result${succeeded ? ' research-survey-result-success' : ''}`} role="status" aria-live="polite">
+        {succeeded && <div className="celebration-confetti" aria-hidden="true">{Array.from({ length: 16 }, (_, index) => <i key={index} style={{ '--particle-index': index } as React.CSSProperties} />)}</div>}
+        <span className="research-result-mark" aria-hidden="true"><Icon name="check" size={18} /></span>
+        <div className="research-result-copy">
+          <span className="eyebrow">{succeeded ? 'RESPONSE RECEIVED' : 'ALREADY SUBMITTED'}</span>
+          <strong>{succeeded ? 'Thank you for helping shape Orvexa.' : 'Response already recorded'}</strong>
+          <p>{message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="research-survey"
+      onSubmit={handleSubmit}
+      aria-busy={status === 'submitting'}
+      noValidate
+      ref={formRef}
+    >
+      <div className="research-survey-progress" role="status" aria-live="polite" aria-label={`Step ${step + 1} of ${researchSteps.length}`}>
+        <div className="research-progress-heading"><span>{researchSteps[step]}</span><span>{step + 1} / {researchSteps.length}</span></div>
+        <div className="research-progress-track"><span style={{ width: `${((step + 1) / researchSteps.length) * 100}%` }} /></div>
+      </div>
+
+      {step === 0 && (
+        <section className="research-survey-step" aria-labelledby="research-step-p0">
+          <h3 id="research-step-p0">A little about your practice</h3>
+          <label className="research-field">
+            <span>Email address <b>Required</b></span>
+            <input autoComplete="email" type="email" maxLength={254} required value={answers.email} onChange={(event) => update('email', event.currentTarget.value)} />
+          </label>
+          <div className="research-field-grid">
+            <label className="research-field"><span>Practice size <b>Required</b></span>
+              <select required value={answers.firmSize} onChange={(event) => update('firmSize', event.currentTarget.value)}>
+                <option value="">Choose one</option><option value="solo">Solo</option><option value="2-5">2–5 people</option><option value="6-15">6–15 people</option><option value="15_plus">More than 15</option>
+              </select>
+            </label>
+            <label className="research-field"><span>Clients handled monthly <b>Required</b></span><input type="number" min="0" max="100000" required value={answers.monthlyClients} onChange={(event) => update('monthlyClients', event.currentTarget.value)} /></label>
+            <label className="research-field"><span>Documents/pages per month <b>Required</b></span><input type="number" min="0" max="10000000" required value={answers.monthlyPages} onChange={(event) => update('monthlyPages', event.currentTarget.value)} /></label>
+            <label className="research-field"><span>Current monthly software spend (₹) <b>Required</b></span><input type="number" min="0" max="100000000" required value={answers.currentMonthlySpend} onChange={(event) => update('currentMonthlySpend', event.currentTarget.value)} /></label>
+          </div>
+          <fieldset className="research-fieldset">
+            <legend>What tools do you use today?</legend>
+            <div className="research-choice-grid">
+              {researchTools.map((tool) => <label className="research-choice" key={tool}><input type="checkbox" checked={answers.currentTools.includes(tool)} onChange={() => toggleChoice('currentTools', tool)} /><span>{tool}</span></label>)}
+            </div>
+            {answers.currentTools.includes('Other') && <label className="research-field"><span>Other tools</span><input maxLength={160} value={answers.currentToolsOther} onChange={(event) => update('currentToolsOther', event.currentTarget.value)} /></label>}
+          </fieldset>
+          <fieldset className="research-fieldset">
+            <legend>How much do these workflows slow you down?</legend>
+            <p className="research-field-hint">Move each slider from 0 (not a pain) to 5 (a major pain). Hours are optional.</p>
+            {researchPainPoints.map(({ id, label }) => {
+              const point = answers.painPoints[id];
+              return (
+                <div className="research-pain-row" key={id}>
+                  <label htmlFor={`pain-${id}`}>{label}</label>
+                  <div className="research-pain-controls">
+                    <input id={`pain-${id}`} className="research-range" type="range" min="0" max="5" step="1" value={point.severity} aria-valuetext={`${point.severity} of 5`} onChange={(event) => update('painPoints', { ...answers.painPoints, [id]: { ...point, severity: Number(event.currentTarget.value) } })} />
+                    <output htmlFor={`pain-${id}`}>{point.severity} / 5</output>
+                    <label className="research-hours"><span className="visually-hidden">Hours per week for {label}</span><input type="number" min="0" max="168" placeholder="hrs/wk" value={point.hours} onChange={(event) => update('painPoints', { ...answers.painPoints, [id]: { ...point, hours: event.currentTarget.value } })} /></label>
+                  </div>
+                </div>
+              );
+            })}
+          </fieldset>
+          <label className="research-field"><span>Who decides whether your practice adopts new software? <b>Required</b></span>
+            <select required value={answers.decisionAuthority} onChange={(event) => update('decisionAuthority', event.currentTarget.value)}>
+              <option value="">Choose one</option><option value="sole">I decide</option><option value="influence">I influence the decision</option><option value="none">Someone else decides</option>
+            </select>
+          </label>
+          <fieldset className="research-fieldset">
+            <legend>Would you consider joining an early pilot? <b>Required</b></legend>
+            <div className="research-choice-grid">
+              {[['yes_paid', 'Yes, paid'], ['yes_free', 'Yes, free'], ['maybe', 'Maybe'], ['no', 'Not right now']].map(([value, label]) => <label className="research-choice" key={value}><input type="radio" name="pilot-interest" required checked={answers.pilotInterest === value} onChange={() => update('pilotInterest', value)} /><span>{label}</span></label>)}
+            </div>
+          </fieldset>
+          <label className="research-field"><span>What monthly price range could work? <small>Optional · INR</small></span>
+            <select value={answers.maxMonthlyBudget} onChange={(event) => update('maxMonthlyBudget', event.currentTarget.value)}>
+              <option value="">Not sure</option><option value="500">Up to ₹500</option><option value="1500">₹501–₹1,500</option><option value="3000">₹1,501–₹3,000</option><option value="10000">More than ₹3,000</option>
+            </select>
+          </label>
+        </section>
+      )}
+
+      {step === 1 && (
+        <section className="research-survey-step" aria-labelledby="research-step-p1">
+          <h3 id="research-step-p1">How the work gets done</h3>
+          <label className="research-field"><span>How much busier is filing season than a typical month? <small>Optional</small></span>
+            <select value={answers.peakMultiplier} onChange={(event) => update('peakMultiplier', event.currentTarget.value)}>
+              <option value="">Choose if you know</option><option value="1">About the same</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5× or more</option>
+            </select>
+          </label>
+          <fieldset className="research-fieldset">
+            <legend>Approximate share of your document mix <small>Optional · enter percentages</small></legend>
+            <div className="research-field-grid">
+              {[['gst_invoice', 'GST invoices'], ['bank_stmt', 'Bank statements'], ['form16', 'Form 16'], ['ais_26as', 'AIS / 26AS'], ['notices', 'Notices']].map(([key, label]) => <label className="research-field" key={key}><span>{label}</span><input type="number" min="0" max="100" placeholder="%" value={answers.documentMix[key] ?? ''} onChange={(event) => update('documentMix', { ...answers.documentMix, [key]: event.currentTarget.value })} /></label>)}
+            </div>
+          </fieldset>
+          <fieldset className="research-fieldset">
+            <legend>Do you use WhatsApp for client document follow-up? <small>Optional</small></legend>
+            <div className="research-choice-grid">
+              {[['yes', 'Yes'], ['no', 'No']].map(([value, label]) => <label className="research-choice" key={value}><input type="radio" name="whatsapp-use" checked={answers.whatsappUsage === value} onChange={() => update('whatsappUsage', value)} /><span>{label}</span></label>)}
+            </div>
+            {answers.whatsappUsage === 'yes' && <label className="research-field"><span>Approximate messages per month</span><input type="number" min="0" max="1000000" value={answers.whatsappMessagesMonth} onChange={(event) => update('whatsappMessagesMonth', event.currentTarget.value)} /></label>}
+          </fieldset>
+          <fieldset className="research-fieldset">
+            <legend>Team size by role <small>Optional</small></legend>
+            <div className="research-field-grid">
+              {[['partner', 'Partners'], ['senior', 'Senior staff'], ['junior', 'Junior staff'], ['articles', 'Article clerks']].map(([key, label]) => <label className="research-field" key={key}><span>{label}</span><input type="number" min="0" max="10000" value={answers.teamRoles[key] ?? ''} onChange={(event) => update('teamRoles', { ...answers.teamRoles, [key]: event.currentTarget.value })} /></label>)}
+            </div>
+          </fieldset>
+          <label className="research-field"><span>How do you usually file GST returns? <small>Optional</small></span>
+            <select value={answers.filingMethod} onChange={(event) => update('filingMethod', event.currentTarget.value)}>
+              <option value="">Choose if applicable</option><option value="manual_portal">GST portal directly</option><option value="eri">ERI</option><option value="gsp">GSP</option><option value="ca_assisted">Through an assisted service</option><option value="other">Other</option><option value="not_applicable">Not applicable</option>
+            </select>
+          </label>
+          <label className="research-field"><span>Preferred billing frequency <small>Optional</small></span>
+            <select value={answers.preferredBilling} onChange={(event) => update('preferredBilling', event.currentTarget.value)}>
+              <option value="">No preference</option><option value="monthly">Monthly</option><option value="annual">Annual</option>
+            </select>
+          </label>
+        </section>
+      )}
+
+      {step === 2 && (
+        <section className="research-survey-step" aria-labelledby="research-step-persona">
+          <h3 id="research-step-persona">A few questions about your role</h3>
+          <label className="research-field"><span>Which best describes you? <small>Optional</small></span>
+            <select value={answers.persona} onChange={(event) => update('persona', event.currentTarget.value)}>
+              <option value="">Skip this section</option><option value="owner_partner">Solo CA / firm owner / partner</option><option value="team_member">Practice team member</option>
+            </select>
+          </label>
+          {answers.persona === 'owner_partner' && <>
+            <div className="research-field-grid">
+              <label className="research-field"><span>Years in practice</span><input type="number" min="0" max="100" value={answers.yearsInPractice} onChange={(event) => update('yearsInPractice', event.currentTarget.value)} /></label>
+              <label className="research-field"><span>Number of partners</span><input type="number" min="0" max="10000" value={answers.numPartners} onChange={(event) => update('numPartners', event.currentTarget.value)} /></label>
+            </div>
+            <fieldset className="research-fieldset"><legend>Services you provide</legend><div className="research-choice-grid">{researchServices.map((service) => <label className="research-choice" key={service}><input type="checkbox" checked={answers.serviceMix.includes(service)} onChange={() => toggleChoice('serviceMix', service)} /><span>{service}</span></label>)}</div></fieldset>
+            <label className="research-field"><span>Main practice software</span><input maxLength={160} value={answers.currentPracticeTool} onChange={(event) => update('currentPracticeTool', event.currentTarget.value)} /></label>
+            <label className="research-field"><span>Biggest weekly time sink</span><input maxLength={300} value={answers.biggestTimeSink} onChange={(event) => update('biggestTimeSink', event.currentTarget.value)} /></label>
+            <fieldset className="research-fieldset"><legend>Staff by role <small>Optional</small></legend><div className="research-field-grid">{[['senior', 'Senior staff'], ['junior', 'Junior staff'], ['articles', 'Article clerks']].map(([key, label]) => <label className="research-field" key={key}><span>{label}</span><input type="number" min="0" max="10000" value={answers.staffBreakdown[key] ?? ''} onChange={(event) => update('staffBreakdown', { ...answers.staffBreakdown, [key]: event.currentTarget.value })} /></label>)}</div></fieldset>
+            <fieldset className="research-fieldset"><legend>Do you have multiple office locations?</legend><div className="research-choice-grid">{[['yes', 'Yes'], ['no', 'No']].map(([value, label]) => <label className="research-choice" key={value}><input type="radio" name="multi-location" checked={answers.multiLocation === value} onChange={() => update('multiLocation', value)} /><span>{label}</span></label>)}</div></fieldset>
+            <label className="research-field"><span>How does work get reviewed?</span><textarea rows={2} maxLength={500} value={answers.reviewProcess} onChange={(event) => update('reviewProcess', event.currentTarget.value)} /></label>
+            <label className="research-field"><span>How do new clients get onboarded?</span><textarea rows={2} maxLength={500} value={answers.onboardingFlow} onChange={(event) => update('onboardingFlow', event.currentTarget.value)} /></label>
+          </>}
+          {answers.persona === 'team_member' && <>
+            <label className="research-field"><span>Your role <small>Optional</small></span><select value={answers.userRole} onChange={(event) => update('userRole', event.currentTarget.value)}><option value="">Choose if you like</option><option value="senior_accountant">Senior accountant</option><option value="junior_accountant">Junior accountant</option><option value="article_clerk">Article clerk</option><option value="admin">Admin / operations</option></select></label>
+            <fieldset className="research-fieldset"><legend>Tasks you handle most often</legend><div className="research-choice-grid">{researchTasks.map((task) => <label className="research-choice" key={task}><input type="checkbox" checked={answers.dailyTasks.includes(task)} onChange={() => toggleChoice('dailyTasks', task)} /><span>{task}</span></label>)}</div></fieldset>
+            <div className="research-field-grid">
+              <label className="research-field"><span>Hours spent on manual entry weekly</span><input type="number" min="0" max="168" value={answers.hoursManualEntryWeek} onChange={(event) => update('hoursManualEntryWeek', event.currentTarget.value)} /></label>
+              <label className="research-field"><span>Tools you use each day</span><input maxLength={240} value={answers.dailyTools} onChange={(event) => update('dailyTools', event.currentTarget.value)} /></label>
+            </div>
+            <label className="research-field"><span>How likely are you to recommend a workflow tool to your partner? <small>1 = unlikely, 5 = very likely</small></span><select value={answers.recommendToPartner} onChange={(event) => update('recommendToPartner', event.currentTarget.value)}><option value="">Skip</option>{[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>
+          </>}
+        </section>
+      )}
+
+      {step === 3 && (
+        <section className="research-survey-step" aria-labelledby="research-step-p2">
+          <h3 id="research-step-p2">What would make Orvexa useful?</h3>
+          <fieldset className="research-fieldset"><legend>Which modules would you explore? <small>Optional</small></legend><div className="research-choice-grid">{researchModules.map((module) => <label className="research-choice" key={module}><input type="checkbox" checked={answers.moduleInterest.includes(module)} onChange={() => toggleChoice('moduleInterest', module)} /><span>{module}</span></label>)}</div></fieldset>
+          <label className="research-field"><span>Where should your practice data be stored? <small>Optional</small></span><select value={answers.dataResidency} onChange={(event) => update('dataResidency', event.currentTarget.value)}><option value="">No preference</option><option value="local_vault">On my device / local vault</option><option value="cloud">Cloud</option><option value="hybrid">A mix of both</option><option value="no_preference">No preference</option></select></label>
+          <label className="research-field"><span>How difficult would it be to move from your current tools? <small>1 = easy, 5 = very difficult</small></span><select value={answers.migrationPain} onChange={(event) => update('migrationPain', event.currentTarget.value)}><option value="">Skip</option>{[1, 2, 3, 4, 5].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>
+          <fieldset className="research-fieldset"><legend>How likely are you to recommend Orvexa to another CA? <small>0 = not at all, 10 = extremely</small></legend><div className="research-nps-options">{Array.from({ length: 11 }, (_, score) => <label key={score} className={answers.npsScore === String(score) ? 'is-selected' : ''}><input type="radio" name="research-nps" value={score} checked={answers.npsScore === String(score)} onChange={(event) => update('npsScore', event.currentTarget.value)} /><span>{score}</span></label>)}</div></fieldset>
+          <label className="research-field"><span>How did you hear about us? <small>Optional</small></span><input maxLength={160} value={answers.referralSource} onChange={(event) => update('referralSource', event.currentTarget.value)} /></label>
+          <label className="research-field"><span>Would you be open to a short follow-up conversation? <small>Optional · email</small></span><input type="email" maxLength={254} value={answers.interviewEmail} onChange={(event) => update('interviewEmail', event.currentTarget.value)} /></label>
+          <label className="research-consent"><input type="checkbox" required checked={answers.researchConsent} onChange={(event) => update('researchConsent', event.currentTarget.checked)} /><span>I agree that Orvexa may use these answers for product research as described in the <a href="/privacy" target="_blank" rel="noreferrer">privacy notice</a> <b>Required</b>. Do not include client names, tax IDs, or documents.</span></label>
+        </section>
+      )}
+
+      {status === 'error' && <p className="research-form-error" role="alert">{message}</p>}
+      {status === 'submitting' && <p className="research-form-status" role="status">Saving your responses…</p>}
+      <div className="research-step-actions">
+        {step > 0 && <button className="research-back-button" type="button" onClick={() => setStep((current) => Math.max(current - 1, 0))}>Back</button>}
+        {step < researchSteps.length - 1
+          ? <button className="button button-dark" type="button" onClick={advance}>Continue <span aria-hidden="true">→</span></button>
+          : <button className="button button-dark" type="submit" disabled={status === 'submitting'}>{status === 'submitting' ? 'Saving…' : 'Submit survey'} <span aria-hidden="true">→</span></button>}
+      </div>
+      <p className="research-save-note">{supabase ? 'Responses are submitted securely for product research.' : 'Preview mode: responses stay in this browser and are not sent.'}</p>
+    </form>
+  );
+}
+
 function Footer({ productPage = false }: { productPage?: boolean }) {
   const wordmarkRef = useRef<HTMLDivElement>(null);
-  const [typingProgress, setTypingProgress] = useState(0);
+  const [wordmarkVisible, setWordmarkVisible] = useState(false);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let frame = 0;
+    const section = wordmarkRef.current;
+    if (!section) return;
+    if (reducedMotion.matches || typeof IntersectionObserver === 'undefined') {
+      setWordmarkVisible(true);
+      return;
+    }
 
-    const updateProgress = () => {
-      frame = 0;
-      const element = wordmarkRef.current;
-      if (!element) return;
-      if (reducedMotion.matches) {
-        setTypingProgress(1);
-        return;
-      }
-
-      const rect = element.getBoundingClientRect();
-      const end = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
-      const start = window.scrollY + rect.top - window.innerHeight;
-      setTypingProgress(end <= start ? 1 : Math.max(0, Math.min(1, (window.scrollY - start) / (end - start))));
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setWordmarkVisible(true);
+      observer.disconnect();
+    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+    const onMotionPreferenceChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) return;
+      setWordmarkVisible(true);
+      observer.disconnect();
     };
-    const scheduleUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateProgress);
-    };
-    const onMotionPreferenceChange = () => scheduleUpdate();
 
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
+    observer.observe(section);
     reducedMotion.addEventListener('change', onMotionPreferenceChange);
-    updateProgress();
 
     return () => {
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
       reducedMotion.removeEventListener('change', onMotionPreferenceChange);
-      if (frame) window.cancelAnimationFrame(frame);
+      observer.disconnect();
     };
   }, []);
 
@@ -760,17 +1217,90 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
       <div className="footer-group"><h3>Access</h3><a href="/get-app">Get the app</a><a href="/waitlist">Join the waitlist</a></div>
       <div className="footer-group"><h3>Trust</h3><a href={productPage ? '/#security' : '#security'}>Security</a><a href={productPage ? '/#faq' : '#faq'}>FAQ</a><a href={productPage ? '/#status' : '#status'}>Product status</a></div>
       <div className="footer-group"><h3>Legal</h3><a href="/privacy">Privacy notice</a><a href="/terms">Terms of use</a></div>
-      <div className="footer-wordmark-section" ref={wordmarkRef}>
+      <div className={`footer-wordmark-section${wordmarkVisible ? ' is-visible' : ''}`} ref={wordmarkRef}>
         <div className="footer-wordmark" role="img" aria-label="Orvexa">
-          <span className="footer-wordmark-brand" aria-hidden="true" style={{ opacity: Math.min(1, typingProgress * 9), transform: `translateY(${(1 - Math.min(1, typingProgress * 9)) * 0.08}em)` }}><BrandGlyph size={80} /></span>
+          <span className="footer-wordmark-brand" aria-hidden="true"><BrandGlyph size={80} /></span>
           <span className="footer-wordmark-name" aria-hidden="true">{[...wordmark].map((letter, index) => {
-            const letterProgress = Math.max(0, Math.min(1, typingProgress * 9 - index - 1));
-            return <span className="footer-wordmark-letter" key={`${letter}-${index}`} style={{ opacity: letterProgress, transform: `translateY(${(1 - letterProgress) * 0.08}em)` }}>{letter}</span>;
+            return <span className="footer-wordmark-letter" key={`${letter}-${index}`} style={{ '--letter-delay': `${index * 70}ms` } as React.CSSProperties}>{letter}</span>;
           })}</span>
         </div>
       </div>
         <div className="footer-bottom"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a><span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span></div>
     </footer>
+  );
+}
+
+function ResearchPage() {
+  useReveal();
+  const email = new URLSearchParams(window.location.search).get('email')?.slice(0, 200) ?? '';
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  const surveyCardRef = useRef<HTMLDivElement>(null);
+  const startButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!surveyOpen) return;
+    const card = surveyCardRef.current;
+    if (!card) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    card.querySelector<HTMLElement>('#research-survey-title')?.focus({ preventScroll: true });
+  }, [surveyOpen]);
+
+  function closeSurvey() {
+    setSurveyOpen(false);
+    window.requestAnimationFrame(() => startButtonRef.current?.focus());
+  }
+
+  return (
+    <>
+      <Header productPage />
+      <main className="research-page">
+        <section className="research-standalone research-standalone-centered ledger-wrap">
+          <div className="research-page-copy" data-reveal>
+            <a href="/" className="research-back"><Icon name="arrow" size={15} /> Back to the website</a>
+            <span className="eyebrow"><span className="status-dot-live" /> PRODUCT RESEARCH</span>
+            <h1>Help us build<br /><span>the right tool for your practice.</span></h1>
+            <p>We're designing Orvexa around real CA workflows. This 3-minute survey shapes our pricing, features, and roadmap. Your input directly influences what we build next.</p>
+            <ul className="research-benefits">
+              <li><span><Icon name="spark" size={16} /></span><span><strong>Shape the product</strong><small>Early feedback drives our feature priorities.</small></span></li>
+              <li><span><Icon name="lock" size={16} /></span><span><strong>Influence pricing</strong><small>Help us design fair, sustainable tiers.</small></span></li>
+              <li><span><Icon name="mail" size={16} /></span><span><strong>Early access priority</strong><small>Survey respondents get pilot invitation priority.</small></span></li>
+            </ul>
+            <button
+              className="button button-dark research-start-button"
+              type="button"
+              ref={startButtonRef}
+              aria-expanded={surveyOpen}
+              aria-controls="research-survey-card"
+              onClick={() => {
+                if (surveyOpen) {
+                  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                  surveyCardRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+                } else {
+                  setSurveyOpen(true);
+                }
+              }}
+            >
+              {surveyOpen ? 'Continue to survey' : 'Start the 3-minute survey'} <Icon name="arrow" size={17} />
+            </button>
+            <p className="research-duration"><Icon name="lock" size={13} /> Your answers are used only for product research.</p>
+          </div>
+          {surveyOpen && (
+            <div className="research-card research-card-expanded" id="research-survey-card" ref={surveyCardRef} role="region" aria-labelledby="research-survey-title">
+              <div className="research-form-heading">
+                <span className="research-card-icon"><Icon name="spark" size={18} /></span>
+                <div><span className="eyebrow">ORVEXA AI · RESEARCH SURVEY</span><h2 id="research-survey-title" tabIndex={-1}>Share your practice reality</h2></div>
+                <button className="research-close-button" type="button" onClick={closeSurvey}>Close</button>
+              </div>
+              <p className="research-form-intro">All questions are optional except where marked. Your email links this to your waitlist entry.</p>
+              <ResearchForm initialEmail={email} />
+              <p className="research-privacy-note"><Icon name="shield" size={14} /> Your responses are used only for product research. <a href="/privacy">Read our privacy notice.</a></p>
+            </div>
+          )}
+        </section>
+      </main>
+      <Footer productPage />
+    </>
   );
 }
 
@@ -1749,15 +2279,15 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
     ? [
       {
         title: 'Information you provide',
-        paragraphs: ['The waitlist asks for your name, email address, country, and consent to receive early-access updates. Your role is recorded as CA (Chartered Accountant). Do not submit client records or tax documents through the marketing pages or waitlist. Invited clients may submit supported documents only through the separate /portal workflow.']
+        paragraphs: ['The waitlist asks for your name, email address, country, and consent to receive early-access updates. The optional product research survey asks for your email, practice and workflow details, product preferences, and separate research consent; its response is linked to your waitlist entry by email. Your role is recorded as CA (Chartered Accountant). Do not submit client names, tax IDs, records, or documents through the marketing pages or survey. Invited clients may submit supported documents only through the separate /portal workflow.']
       },
       {
         title: 'How we use it',
-        paragraphs: ['We use waitlist details to administer early access, understand interest in TaxFlow AI, and send the updates you agreed to receive. For the client portal, the backend associates uploaded documents with the invited client and makes them available to that client’s authorized practice account and desktop sync. We do not sell waitlist or portal information or use it for advertising.']
+        paragraphs: ['We use waitlist details to administer early access and send the updates you agreed to receive. If you separately complete the optional survey and agree to its research notice, we use those answers to understand practice workflows and inform product and pricing decisions. For the client portal, the backend associates uploaded documents with the invited client and makes them available to that client’s authorized practice account and desktop sync. We do not sell waitlist, survey, or portal information or use it for advertising.']
       },
       {
         title: 'Where a submission goes',
-        paragraphs: ['When configured, the form sends your information to the existing Orvexa Supabase project or to the waitlist endpoint configured for this website. If neither is configured, the form clearly identifies preview mode and keeps its demo submission in this browser only. This site also stores your theme preference in your browser.']
+        paragraphs: ['When configured, the waitlist sends your information to the existing Orvexa Supabase project or to the waitlist endpoint configured for this website. Survey responses are sent to the existing Supabase project. If the required service is not configured, each form clearly identifies preview mode and keeps its demo submission in this browser only. This site also stores your theme preference in your browser.']
       },
       {
         title: 'Service providers and storage',
@@ -1781,7 +2311,7 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
       },
       {
         title: 'Analytics and site performance',
-        paragraphs: ['When enabled for a Vercel deployment, this website uses Vercel Web Analytics for aggregated page-view reports and Speed Insights for performance measurements such as Web Vitals. Vercel may process page paths, referrers, browser and device details, network speed, approximate country, and event timestamps for these reports. Vercel states that Web Analytics does not use third-party cookies and that its analytics and Speed Insights data are not designed to identify individual visitors; see Vercel’s privacy documentation for details. Email query parameters used to prefill the waitlist are removed from both analytics event URLs. These tools are not loaded on the invitation-only /portal, and this website does not configure custom analytics events.']
+        paragraphs: ['When enabled for a Vercel deployment, this website uses Vercel Web Analytics for aggregated page-view reports and Speed Insights for performance measurements such as Web Vitals. Vercel may process page paths, referrers, browser and device details, network speed, approximate country, and event timestamps for these reports. Vercel states that Web Analytics does not use third-party cookies and that its analytics and Speed Insights data are not designed to identify individual visitors; see Vercel’s privacy documentation for details. Email query parameters used to prefill the waitlist and research survey are removed from both analytics event URLs. These tools are not loaded on the invitation-only /portal, and this website does not configure custom analytics events.']
       },
       {
         title: 'Your choices and deletion',
@@ -2117,6 +2647,7 @@ function App() {
   if (path === '/reset-password') return <ResetPasswordPage />;
   if (path === '/sitemap') return <SiteMapPage />;
   if (path === '/waitlist') return <WaitlistPage />;
+  if (path === '/research') return <ResearchPage />;
   if (path === '/get-app') return <GetAppPage />;
   if (path === '/workflow-comparison') return <WorkflowComparisonPage />;
   if (path === '/privacy') return <LegalPage kind="privacy" />;
@@ -2126,9 +2657,9 @@ function App() {
   return <NotFoundPage />;
 }
 
-function redactWaitlistEmail<T extends { url: string }>(event: T): T {
+function redactEmailPrefill<T extends { url: string }>(event: T): T {
   const url = new URL(event.url, window.location.origin);
-  if (url.pathname.replace(/\/+$/, '') !== '/waitlist' || !url.searchParams.has('email')) return event;
+  if (!['/waitlist', '/research'].includes(url.pathname.replace(/\/+$/, '')) || !url.searchParams.has('email')) return event;
   url.searchParams.delete('email');
   return { ...event, url: event.url.startsWith('/') ? `${url.pathname}${url.search}` : url.toString() };
 }
@@ -2140,7 +2671,7 @@ createRoot(document.getElementById('root')!).render(
     <>
       {!isPortalPage && <CursorDotField />}
       <App />
-      {!isPortalPage && <><Analytics beforeSend={redactWaitlistEmail} /><SpeedInsights beforeSend={redactWaitlistEmail} /></>}
+      {!isPortalPage && <><Analytics beforeSend={redactEmailPrefill} /><SpeedInsights beforeSend={redactEmailPrefill} /></>}
     </>
   </React.StrictMode>
 );

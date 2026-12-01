@@ -48,8 +48,9 @@ TaxFlow AI is workflow-support software in development. It is not an autonomous 
 ## Access and policies
 
 - [Join the Orvexa AI waitlist](https://orvvexa.vercel.app/waitlist): Join the Orvexa AI early-access waitlist for solo Chartered Accountants and receive occasional product updates. Topics: Tax software early access, Chartered Accountant waitlist, Orvexa AI updates.
+- [Shape Orvexa AI — Product Research Survey](https://orvvexa.vercel.app/research): Help us build the right product for your practice. Share your workflow, pain points, and pricing expectations in a 3-minute survey. Topics: Product research, CA workflow survey, Tax software pricing, Feature prioritization.
 - [Orvexa AI invited-client portal](https://orvvexa.vercel.app/portal): Invited clients can use the Orvexa AI portal to securely share supported documents with their accounting practice. Topics: Invited-client portal, Private document sharing, Accounting practice.
-- [Orvexa AI privacy notice](https://orvvexa.vercel.app/privacy): Read how the Orvexa AI website, waitlist, Vercel analytics, and invited-client portal collect and handle information. Topics: Tax software privacy, Website analytics, Web performance data, Waitlist data, Client portal, Document handling.
+- [Orvexa AI privacy notice](https://orvvexa.vercel.app/privacy): Read how the Orvexa AI website, waitlist, product research survey, Vercel analytics, and invited-client portal collect and handle information. Topics: Tax software privacy, Product research, Survey data, Website analytics, Web performance data, Waitlist data, Client portal, Document handling.
 - [Orvexa AI website terms](https://orvvexa.vercel.app/terms): Review the terms for using the Orvexa AI website, early-access waitlist, and invited-client portal. Topics: Website terms, Early access, Client portal use, Professional advice.
 
 The client portal is a private destination for clients invited by a practice; it is not public signup.
