@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://orvvexa.vercel.app/sitemap.xml
+Sitemap: https://www.getorvexa.in/sitemap.xml

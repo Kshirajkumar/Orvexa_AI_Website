@@ -14,6 +14,10 @@
       "destination": "/product/index.html"
     },
     {
+      "source": "/research",
+      "destination": "/research/index.html"
+    },
+    {
       "source": "/waitlist",
       "destination": "/waitlist/index.html"
     },

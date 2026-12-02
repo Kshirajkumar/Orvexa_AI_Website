@@ -134,7 +134,9 @@ function CursorDotField() {
 
       context!.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context!.clearRect(0, 0, width, height);
-      context!.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#34435b';
+      const dotColor = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#71819a';
+      context!.fillStyle = dotColor;
+      context!.strokeStyle = dotColor;
 
       for (let y = spacing / 2; y < height; y += spacing) {
         for (let x = spacing / 2; x < width; x += spacing) {
@@ -143,10 +145,33 @@ function CursorDotField() {
           const distance = Math.hypot(dx, dy);
           const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * opacity;
           const offset = influence * 7;
-          context!.globalAlpha = 0.075 + influence * 0.3;
+          context!.globalAlpha = 0.19 + influence * 0.34;
           context!.beginPath();
-          context!.arc(x + (distance ? dx / distance * offset : 0), y + (distance ? dy / distance * offset : 0), 0.9 + influence * 1.1, 0, Math.PI * 2);
+          context!.arc(x + (distance ? dx / distance * offset : 0), y + (distance ? dy / distance * offset : 0), 1.1 + influence * 1.1, 0, Math.PI * 2);
           context!.fill();
+
+          if (influence > 0 && x + spacing < width) {
+            const neighborDistance = Math.hypot(cursorX - (x + spacing), dy);
+            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * opacity;
+            if (neighborInfluence > 0) {
+              context!.globalAlpha = Math.min(influence, neighborInfluence) * 0.2;
+              context!.beginPath();
+              context!.moveTo(x, y);
+              context!.lineTo(x + spacing, y);
+              context!.stroke();
+            }
+          }
+          if (influence > 0 && y + spacing < height) {
+            const neighborDistance = Math.hypot(dx, cursorY - (y + spacing));
+            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * opacity;
+            if (neighborInfluence > 0) {
+              context!.globalAlpha = Math.min(influence, neighborInfluence) * 0.2;
+              context!.beginPath();
+              context!.moveTo(x, y);
+              context!.lineTo(x, y + spacing);
+              context!.stroke();
+            }
+          }
         }
       }
 
@@ -297,6 +322,10 @@ function ThemeToggle() {
 function Header({ productPage = false }: { productPage?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const prefix = productPage ? '/#' : '#';
+  const closeMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    setMenuOpen(false);
+    event.currentTarget.closest('details')?.removeAttribute('open');
+  };
 
   useEffect(() => {
     const buttons = [...document.querySelectorAll<HTMLElement>(
@@ -367,20 +396,30 @@ function Header({ productPage = false }: { productPage?: boolean }) {
         <Icon name={menuOpen ? 'x' : 'menu'} />
       </button>
       <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
-        <a href={`${prefix}how-it-works`} onClick={() => setMenuOpen(false)}>How it works</a>
-        <a href={`${prefix}features`} onClick={() => setMenuOpen(false)}>Features</a>
-        <a href={`${prefix}security`} onClick={() => setMenuOpen(false)}>Security</a>
-        <a href={`${prefix}status`} onClick={() => setMenuOpen(false)}>Status</a>
-        <a href={`${prefix}faq`} onClick={() => setMenuOpen(false)}>FAQ</a>
-        <a className="nav-product" href="/product" onClick={() => setMenuOpen(false)}>Product details</a>
-        <a className="nav-comparison" href="/workflow-comparison" onClick={() => setMenuOpen(false)}>Compare workflows</a>
-        <a className="nav-get-app" href="/get-app" onClick={() => setMenuOpen(false)}>Get the app</a>
-        <a className="nav-research" href="/research" onClick={() => setMenuOpen(false)}>Research</a>
-        <a className="nav-portal" href="/portal" onClick={() => setMenuOpen(false)}>Client portal</a>
-        <ThemeToggle />
-        <a className="nav-cta" href="/waitlist" onClick={() => setMenuOpen(false)}>
-          Join the waitlist <span className="arrow" aria-hidden="true">→</span>
-        </a>
+        <div className="nav-links">
+          <a href={`${prefix}how-it-works`} onClick={closeMenu}>How it works</a>
+          <a href={`${prefix}features`} onClick={closeMenu}>Features</a>
+          <a href="/product" onClick={closeMenu}>Product</a>
+          <details className="nav-more">
+            <summary>Explore <span className="nav-chevron" aria-hidden="true" /></summary>
+            <div className="nav-more-menu">
+              <span className="nav-more-label">MORE FROM ORVEXA</span>
+              <a href={`${prefix}security`} onClick={closeMenu}>Security</a>
+              <a href={`${prefix}status`} onClick={closeMenu}>Product status</a>
+              <a href={`${prefix}faq`} onClick={closeMenu}>FAQs</a>
+              <a href="/workflow-comparison" onClick={closeMenu}>Compare workflows</a>
+              <a href="/get-app" onClick={closeMenu}>Get the app</a>
+              <a href="/research" onClick={closeMenu}>Research</a>
+              <a href="/portal" onClick={closeMenu}>Client portal</a>
+            </div>
+          </details>
+        </div>
+        <div className="nav-actions">
+          <ThemeToggle />
+          <a className="nav-cta" href="/waitlist" onClick={closeMenu}>
+            Join the waitlist <span className="arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
       </nav>
       <HeaderScrollProgress />
     </header>
@@ -2663,7 +2702,7 @@ const isPortalPage = window.location.pathname.replace(/\/+$/, '') === '/portal';
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <>
-      {!isPortalPage && <CursorDotField />}
+      <CursorDotField />
       <App />
       {!isPortalPage && <><Analytics beforeSend={redactEmailPrefill} /><SpeedInsights beforeSend={redactEmailPrefill} /></>}
     </>

@@ -27,7 +27,9 @@ for (const section of [
 }
 assert.ok(llms.includes('TaxFlow AI does not currently file tax returns'));
 assert.ok(llms.includes('not currently available to download'));
-assert.ok(llms.includes(`[TaxFlow AI invited-client portal](${manifest.siteUrl}/portal)`));
+const portalPage = manifest.pages.find((page) => page.path === '/portal');
+assert.ok(portalPage);
+assert.ok(llms.includes(`[${portalPage.title}](${manifest.siteUrl}/portal)`));
 assert.ok(llms.includes('not publicly specified instead of guessing'));
 
 for (const page of manifest.pages) {
