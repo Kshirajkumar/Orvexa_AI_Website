@@ -22,6 +22,10 @@
       "destination": "/waitlist/index.html"
     },
     {
+      "source": "/verify-email",
+      "destination": "/index.html"
+    },
+    {
       "source": "/get-app",
       "destination": "/get-app/index.html"
     },

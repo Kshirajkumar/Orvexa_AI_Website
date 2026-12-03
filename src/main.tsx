@@ -476,6 +476,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
   const [message, setMessage] = useState('');
   const [successEmail, setSuccessEmail] = useState('');
   const [alreadyJoined, setAlreadyJoined] = useState(false);
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'name' | 'email' | 'country' | 'consent', string>>>({});
   const [validationAttempt, setValidationAttempt] = useState(0);
@@ -485,7 +486,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const researchRedirectTimer = useRef<number | null>(null);
   useEffect(() => {
-    if (state !== 'success' || !successEmail || researchDismissed) return;
+    if (state !== 'success' || !successEmail || researchDismissed || verificationRequired) return;
 
     let remaining = 8;
     setResearchCountdown(remaining);
@@ -504,7 +505,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
       window.clearInterval(timer);
       if (researchRedirectTimer.current === timer) researchRedirectTimer.current = null;
     };
-  }, [state, successEmail, researchDismissed]);
+  }, [state, successEmail, researchDismissed, verificationRequired]);
 
   useEffect(() => {
     if (!validationAttempt) return;
@@ -571,6 +572,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
     setState('submitting');
     setMessage('');
     setAlreadyJoined(false);
+    setVerificationRequired(false);
 
     const data = Object.fromEntries(new FormData(form).entries());
     if (data.website) {
@@ -594,13 +596,21 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
             consent: data.consent === 'true'
           })
         });
-        const result = await response.json() as { alreadyJoined?: unknown; message?: unknown };
+        const result = await response.json() as {
+          alreadyJoined?: unknown;
+          verificationRequired?: unknown;
+          message?: unknown;
+        };
         if (!response.ok) {
           throw new Error(typeof result.message === 'string' ? result.message : 'The waitlist service could not accept your request. Please try again.');
         }
         const duplicate = result?.alreadyJoined === true;
+        const needsVerification = result?.verificationRequired === true;
         setAlreadyJoined(duplicate);
-        setMessage(duplicate
+        setVerificationRequired(needsVerification);
+        setMessage(needsVerification
+          ? `We sent a one-time confirmation link to ${email}. Confirm your address to finish joining the waitlist.`
+          : duplicate
           ? 'This email address is already on our waitlist. No need to join again.'
           : 'Your details have been sent securely. We’ll be in touch when there’s news to share.');
       } else {
@@ -614,6 +624,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
         setMessage(duplicate
           ? 'This email address is already on this browser’s preview list.'
       : 'Thanks for your interest. This preview saved your request in this browser only; it has not been sent to Orvexa.');
+        setVerificationRequired(false);
       }
       setSuccessEmail(email);
       setState('success');
@@ -637,12 +648,12 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
             <span className="success-emblem-ring" />
             <span className="success-emblem-core"><Icon name="check" size={28} /></span>
           </div>
-          <span className="eyebrow"><span className="status-dot-live" /> {alreadyJoined ? 'ALREADY ON THE WAITLIST' : 'EARLY ACCESS REQUEST RECEIVED'}</span>
-          <h3>{alreadyJoined ? 'You’re already on the list.' : 'You’re on the list.'}</h3>
+          <span className="eyebrow"><span className="status-dot-live" /> {verificationRequired ? 'CONFIRM YOUR EMAIL' : alreadyJoined ? 'ALREADY ON THE WAITLIST' : 'EARLY ACCESS REQUEST RECEIVED'}</span>
+          <h3>{verificationRequired ? 'One quick confirmation.' : alreadyJoined ? 'You’re already on the list.' : 'You’re on the list.'}</h3>
           <p>{message}</p>
-          <div className="success-next-step"><span><Icon name={alreadyJoined ? 'check' : 'mail'} size={17} /></span><p><strong>{alreadyJoined ? 'You’re all set' : 'What happens next'}</strong><br />{alreadyJoined ? 'There’s no need to submit this email again.' : 'We’ll email you when there’s a meaningful early-access update.'}</p></div>
+          <div className="success-next-step"><span><Icon name={verificationRequired ? 'mail' : alreadyJoined ? 'check' : 'mail'} size={17} /></span><p><strong>{verificationRequired ? 'Check your inbox' : alreadyJoined ? 'You’re all set' : 'What happens next'}</strong><br />{verificationRequired ? 'The confirmation link expires in 24 hours. We’ll only send updates after you confirm.' : alreadyJoined ? 'There’s no need to submit this email again.' : 'We’ll email you when there’s a meaningful early-access update.'}</p></div>
         </div>
-        {successEmail && (
+        {successEmail && !verificationRequired && (
           researchDismissed ? (
             <p className="research-dismissed-message" role="status">No problem — you’re all set.</p>
           ) : (
@@ -897,7 +908,7 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
     interviewEmail: '',
     npsScore: ''
   }));
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'already' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'verify' | 'already' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -986,10 +997,19 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const result = await response.json() as { code?: unknown; message?: unknown };
+        const result = await response.json() as {
+          code?: unknown;
+          message?: unknown;
+          verificationRequired?: unknown;
+        };
         if (response.status === 409 || result.code === 'SURVEY_ALREADY_SUBMITTED') {
           setStatus('already');
           setMessage(typeof result.message === 'string' ? result.message : 'A response has already been saved for this email address. Contact us if you need to update it.');
+          return;
+        }
+        if (result.verificationRequired === true) {
+          setStatus('verify');
+          setMessage(`We sent a one-time confirmation link to ${payload.email}. Your response will be saved after you confirm your email.`);
           return;
         }
         if (!response.ok) {
@@ -1016,15 +1036,16 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
     }
   }
 
-  if (status === 'success' || status === 'already') {
+  if (status === 'success' || status === 'verify' || status === 'already') {
     const succeeded = status === 'success';
+    const verificationPending = status === 'verify';
     return (
       <div className={`research-survey-result${succeeded ? ' research-survey-result-success' : ''}`} role="status" aria-live="polite">
         {succeeded && <div className="celebration-confetti" aria-hidden="true">{Array.from({ length: 16 }, (_, index) => <i key={index} style={{ '--particle-index': index } as React.CSSProperties} />)}</div>}
-        <span className="research-result-mark" aria-hidden="true"><Icon name="check" size={18} /></span>
+        <span className="research-result-mark" aria-hidden="true"><Icon name={verificationPending ? 'mail' : 'check'} size={18} /></span>
         <div className="research-result-copy">
-          <span className="eyebrow">{succeeded ? 'RESPONSE RECEIVED' : 'ALREADY SUBMITTED'}</span>
-          <strong>{succeeded ? 'Thank you for helping shape Orvexa.' : 'Response already recorded'}</strong>
+          <span className="eyebrow">{verificationPending ? 'CONFIRM YOUR EMAIL' : succeeded ? 'RESPONSE RECEIVED' : 'ALREADY SUBMITTED'}</span>
+          <strong>{verificationPending ? 'Check your inbox to finish.' : succeeded ? 'Thank you for helping shape Orvexa.' : 'Response already recorded'}</strong>
           <p>{message}</p>
         </div>
       </div>
@@ -1362,6 +1383,74 @@ function WaitlistPage() {
             <p className="waitlist-form-intro">Your name, email, and consent are all we need. Your CA role is already set.</p>
             <WaitlistForm initialEmail={email} />
             <p className="waitlist-privacy-note"><Icon name="shield" size={14} /> Your details are used only for early-access updates. <a href="/privacy">Read our privacy notice.</a></p>
+          </div>
+        </section>
+      </main>
+      <Footer productPage />
+    </>
+  );
+}
+
+function VerifyEmailPage() {
+  useReveal();
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
+  const [status, setStatus] = useState<'ready' | 'confirming' | 'confirmed' | 'error'>(
+    token ? 'ready' : 'error'
+  );
+  const [message, setMessage] = useState(
+    token ? 'Confirm that you own this email address to finish your request.' : 'This verification link is incomplete or has expired.'
+  );
+
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
+
+  async function confirmEmail() {
+    setStatus('confirming');
+    setMessage('');
+    try {
+      const response = await fetch(`${WEBSITE_API_ORIGIN}/api/v1/public/website/verify-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      });
+      const result = await response.json() as { message?: unknown };
+      if (!response.ok) {
+        throw new Error(typeof result.message === 'string' ? result.message : 'This verification link is invalid or has expired.');
+      }
+      setStatus('confirmed');
+      setMessage('Your address is confirmed. Your waitlist request or research response is now complete.');
+    } catch (error) {
+      setStatus('error');
+      setMessage(error instanceof Error ? error.message : 'We could not confirm your email. Please try again.');
+    }
+  }
+
+  const confirmed = status === 'confirmed';
+  return (
+    <>
+      <Header productPage />
+      <main className="not-found-page">
+        <section className="not-found-card email-verification-card" data-reveal aria-live="polite">
+          <span className="success-emblem" aria-hidden="true">
+            <span className="success-emblem-ring" />
+            <span className="success-emblem-core"><Icon name={confirmed ? 'check' : 'mail'} size={26} /></span>
+          </span>
+          <span className="eyebrow">{confirmed ? 'EMAIL CONFIRMED' : 'ONE-TIME CONFIRMATION'}</span>
+          <h1>{confirmed ? 'You’re confirmed.' : 'Confirm your email.'}</h1>
+          <p>{status === 'confirming' ? 'Confirming your address securely…' : message}</p>
+          <div className="not-found-actions">
+            {status === 'ready' && (
+              <button className="button button-dark" type="button" onClick={confirmEmail}>
+                Confirm email <Icon name="arrow" size={16} />
+              </button>
+            )}
+            {status === 'error' && token
+              ? <button className="button button-dark" type="button" onClick={confirmEmail}>Try confirmation again</button>
+              : status === 'error' && <a className="button button-dark" href="/waitlist">Return to the waitlist</a>}
+            {confirmed && <a className="button button-dark" href="/">Back to Orvexa <Icon name="arrow" size={16} /></a>}
           </div>
         </section>
       </main>
@@ -2312,15 +2401,15 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
     ? [
       {
         title: 'Information you provide',
-        paragraphs: ['The waitlist asks for your name, email address, country, and consent to receive early-access updates. The optional product research survey asks for your email, practice and workflow details, product preferences, and separate research consent; its response is linked to your waitlist entry by email. Your role is recorded as CA (Chartered Accountant). Do not submit client names, tax IDs, records, or documents through the marketing pages or survey. Invited clients may submit supported documents only through the separate /portal workflow.']
+        paragraphs: ['The waitlist asks for your name, email address, country, and consent to receive early-access updates. The optional product research survey asks for your email, practice and workflow details, product preferences, and separate research consent; its response is linked to your waitlist entry by email. Email ownership must be confirmed before a waitlist request is finalized or survey answers are saved. Unconfirmed survey answers are held for up to 24 hours while the confirmation link is valid. Your role is recorded as CA (Chartered Accountant). Do not submit client names, tax IDs, records, or documents through the marketing pages or survey. Invited clients may submit supported documents only through the separate /portal workflow.']
       },
       {
         title: 'How we use it',
-        paragraphs: ['We use waitlist details to administer early access and send the updates you agreed to receive. If you separately complete the optional survey and agree to its research notice, we use those answers to understand practice workflows and inform product and pricing decisions. For the client portal, the backend associates uploaded documents with the invited client and makes them available to that client’s authorized practice account and desktop sync. We do not sell waitlist, survey, or portal information or use it for advertising.']
+        paragraphs: ['We use confirmed waitlist details to administer early access and send the updates you agreed to receive. If you separately complete the optional survey and agree to its research notice, we use those confirmed answers to understand practice workflows and inform product and pricing decisions. For the client portal, the backend associates uploaded documents with the invited client and makes them available to that client’s authorized practice account and desktop sync. We do not sell waitlist, survey, or portal information or use it for advertising.']
       },
       {
         title: 'Where a submission goes',
-        paragraphs: ['When configured, the waitlist sends your information to the existing Orvexa Supabase project or to the waitlist endpoint configured for this website. Survey responses are sent to the existing Supabase project. If the required service is not configured, each form clearly identifies preview mode and keeps its demo submission in this browser only. This site also stores your theme preference in your browser.']
+        paragraphs: ['When configured, waitlist and survey submissions are sent to the backend and existing Orvexa Supabase project. Resend delivers a one-time email confirmation; waitlist updates and survey thank-you messages are sent only after you confirm ownership of the address. If the required service is not configured, each form clearly identifies preview mode and keeps its demo submission in this browser only. This site also stores your theme preference in your browser.']
       },
       {
         title: 'Service providers and storage',
@@ -2340,11 +2429,11 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
       },
       {
         title: 'Security, retention, and deletion',
-        paragraphs: ['Orvexa uses authenticated access, ownership checks, private storage, server-side secrets, rate limits, audit records, and versioned document handling as product safeguards. No internet service can promise absolute security. Practices control their client records and should follow their professional retention duties. Account or client deletion requests trigger the configured cleanup workflow for linked metadata, portal access, files, and related records; backup or provider retention may take longer to expire. Contact the practice that controls a client matter, or reply to an Orvexa early-access email for a website waitlist request.']
+        paragraphs: ['Orvexa uses authenticated access, ownership checks, private storage, server-side secrets, rate limits, one-time email verification, audit records, and versioned document handling as product safeguards. Verification tokens and unconfirmed survey responses expire after 24 hours and are removed by the backend cleanup worker. No internet service can promise absolute security. Practices control their client records and should follow their professional retention duties. Account or client deletion requests trigger the configured cleanup workflow for linked metadata, portal access, files, and related records; backup or provider retention may take longer to expire. Contact the practice that controls a client matter, or reply to an Orvexa early-access email for a website waitlist request.']
       },
       {
         title: 'Analytics and site performance',
-        paragraphs: ['When enabled for a Vercel deployment, this website uses Vercel Web Analytics for aggregated page-view reports and Speed Insights for performance measurements such as Web Vitals. Vercel may process page paths, referrers, browser and device details, network speed, approximate country, and event timestamps for these reports. Vercel states that Web Analytics does not use third-party cookies and that its analytics and Speed Insights data are not designed to identify individual visitors; see Vercel’s privacy documentation for details. Email query parameters used to prefill the waitlist and research survey are removed from both analytics event URLs. These tools are not loaded on the invitation-only /portal, and this website does not configure custom analytics events.']
+        paragraphs: ['When enabled for a Vercel deployment, this website uses Vercel Web Analytics for aggregated page-view reports and Speed Insights for performance measurements such as Web Vitals. Vercel may process page paths, referrers, browser and device details, network speed, approximate country, and event timestamps for these reports. Vercel states that Web Analytics does not use third-party cookies and that its analytics and Speed Insights data are not designed to identify individual visitors; see Vercel’s privacy documentation for details. Email query parameters used to prefill the waitlist and research survey and the one-time token fragment on the email-verification page are removed from analytics event URLs. These tools are not loaded on the invitation-only /portal, and this website does not configure custom analytics events.']
       },
       {
         title: 'Your choices and deletion',
@@ -2659,7 +2748,9 @@ function App() {
   useEffect(() => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const page = siteMetadata.pages.find((entry) => entry.path === path);
-      document.title = page ? `${page.title} | Orvexa AI` : 'Page not found | Orvexa AI';
+    document.title = path === '/verify-email'
+      ? 'Email verification | Orvexa AI'
+      : page ? `${page.title} | Orvexa AI` : 'Page not found | Orvexa AI';
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     if (page && description) description.content = page.description;
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
@@ -2680,6 +2771,7 @@ function App() {
   if (path === '/reset-password') return <ResetPasswordPage />;
   if (path === '/sitemap') return <SiteMapPage />;
   if (path === '/waitlist') return <WaitlistPage />;
+  if (path === '/verify-email') return <VerifyEmailPage />;
   if (path === '/research') return <ResearchPage />;
   if (path === '/get-app') return <GetAppPage />;
   if (path === '/workflow-comparison') return <WorkflowComparisonPage />;
@@ -2692,6 +2784,10 @@ function App() {
 
 function redactEmailPrefill<T extends { url: string }>(event: T): T {
   const url = new URL(event.url, window.location.origin);
+  if (url.pathname === '/verify-email' && url.hash.startsWith('#token=')) {
+    url.hash = '';
+    return { ...event, url: event.url.startsWith('/') ? `${url.pathname}${url.search}` : url.toString() };
+  }
   if (!['/waitlist', '/research'].includes(url.pathname.replace(/\/+$/, '')) || !url.searchParams.has('email')) return event;
   url.searchParams.delete('email');
   return { ...event, url: event.url.startsWith('/') ? `${url.pathname}${url.search}` : url.toString() };
