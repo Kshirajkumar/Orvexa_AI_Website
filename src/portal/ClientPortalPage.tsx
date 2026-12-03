@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { apiFetch } from '../lib/apiFetch';
 import './client-portal.css';
 
-const API_ORIGIN = 'https://orvexa-ai-8vbc.onrender.com';
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx';
 const ACCEPTED_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.csv', '.xlsx']);
@@ -79,14 +79,6 @@ function removeInviteFromUrl() {
   if (window.location.hash.includes('invite=')) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }
-}
-
-function portalApiUrl(path: string) {
-  const url = new URL(path, `${API_ORIGIN}/`);
-  if (window.location.protocol === 'https:' && url.protocol !== 'https:') {
-    throw new Error('The secure portal API is not configured for HTTPS. Please contact your practice.');
-  }
-  return url.toString();
 }
 
 type PortalIconName = 'arrow' | 'check' | 'file' | 'lock' | 'logout' | 'upload' | 'shield' | 'document' | 'table' | 'bank' | 'trend' | 'receipt' | 'home' | 'form' | 'alert' | 'folder' | 'edit';
@@ -278,8 +270,8 @@ function getPortalAuthErrorMessage(requestError: unknown, mode: 'register' | 'si
 
 async function getPortalData(token: string): Promise<PortalData> {
   const [meResponse, documentsResponse] = await Promise.all([
-    fetch(portalApiUrl('/api/v1/client-portal/me'), { headers: { Authorization: `Bearer ${token}` } }),
-    fetch(portalApiUrl('/api/v1/client-portal/documents'), { headers: { Authorization: `Bearer ${token}` } }),
+    apiFetch('/api/v1/client-portal/me', { headers: { Authorization: `Bearer ${token}` } }),
+    apiFetch('/api/v1/client-portal/documents', { headers: { Authorization: `Bearer ${token}` } }),
   ]);
   const [me, documents] = await Promise.all([
     readResponse<{ client: PortalData['client']; email: string }>(meResponse),
@@ -415,8 +407,8 @@ export function ClientPortalPage() {
         const { alreadyClaimed, clientEmailChanged } = await readResponse<{
           alreadyClaimed: boolean;
           clientEmailChanged: boolean;
-        }>(await fetch(
-          portalApiUrl('/api/v1/client-portal/invitations/status'),
+        }>(await apiFetch(
+          '/api/v1/client-portal/invitations/status',
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -513,8 +505,8 @@ export function ClientPortalPage() {
     let disposed = false;
     const verifyLiveAccess = async () => {
       try {
-        await readResponse<{ client: PortalData['client']; email: string }>(await fetch(
-          portalApiUrl('/api/v1/client-portal/me'),
+        await readResponse<{ client: PortalData['client']; email: string }>(await apiFetch(
+          '/api/v1/client-portal/me',
           { headers: { Authorization: `Bearer ${session.access_token}` } },
         ));
       } catch (requestError) {
@@ -649,12 +641,12 @@ export function ClientPortalPage() {
         if (password.length < 12 || password.length > 128) {
           throw new Error('Choose a password between 12 and 128 characters.');
         }
-        await readResponse<{ email: string }>(await fetch(portalApiUrl('/api/v1/client-portal/invitations/validate'), {
+        await readResponse<{ email: string }>(await apiFetch('/api/v1/client-portal/invitations/validate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: inviteToken, email: normalizedEmail }),
         }));
-        await readResponse<{ email: string }>(await fetch(portalApiUrl('/api/v1/client-portal/invitations/register'), {
+        await readResponse<{ email: string }>(await apiFetch('/api/v1/client-portal/invitations/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: inviteToken, email: normalizedEmail, password }),
@@ -677,7 +669,7 @@ export function ClientPortalPage() {
       sessionEstablished = true;
 
       if (inviteToken) {
-        await readResponse<{ client_id: string; invited_email: string }>(await fetch(portalApiUrl('/api/v1/client-portal/invitations/claim'), {
+        await readResponse<{ client_id: string; invited_email: string }>(await apiFetch('/api/v1/client-portal/invitations/claim', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${data.session.access_token}`,
@@ -751,7 +743,7 @@ export function ClientPortalPage() {
         'X-Upload-Purpose': code,
       };
       if (purposeText) headers['X-Upload-Purpose-Text'] = purposeText;
-      const response = await fetch(portalApiUrl('/api/v1/client-portal/documents'), {
+      const response = await apiFetch('/api/v1/client-portal/documents', {
         method: 'POST',
         headers,
         body: file,

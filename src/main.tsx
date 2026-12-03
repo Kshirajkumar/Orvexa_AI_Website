@@ -3,11 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
+import { apiFetch } from './lib/apiFetch';
 import { ClientPortalPage } from './portal/ClientPortalPage';
 import siteMetadata from '../site-pages.json';
 import './styles.css';
-
-const WEBSITE_API_ORIGIN = 'https://orvexa-ai-8vbc.onrender.com';
 
 type IconName =
   | 'arrow'
@@ -89,6 +88,12 @@ function BrandGlyph({ size = 31 }: { size?: number }) {
 function useReveal() {
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motionPreference.matches || !('IntersectionObserver' in window)) {
+      elements.forEach((element) => element.classList.add('is-visible'));
+      return;
+    }
+
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -96,7 +101,7 @@ function useReveal() {
           observer.unobserve(entry.target);
         }
       }),
-      { threshold: 0.14, rootMargin: '0px 0px -36px 0px' }
+      { threshold: 0.1, rootMargin: '0px 0px -24px 0px' }
     );
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
@@ -112,9 +117,8 @@ function CursorDotField() {
     if (!canvas || !context) return;
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const spacing = 32;
-    const reach = 138;
-    const trail: { x: number; y: number; time: number }[] = [];
+    const spacing = 30;
+    const reach = 176;
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -124,17 +128,17 @@ function CursorDotField() {
     let cursorY = targetY;
     let lastMoveAt = 0;
     let reducedMotion = motionPreference.matches;
+    let dotColor = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#71819a';
 
     const draw = (time: number) => {
       frame = 0;
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-      const opacity = reducedMotion ? 0 : Math.max(0, 1 - (time - lastMoveAt) / 850);
+      const opacity = reducedMotion ? 0 : Math.max(0, 1 - (time - lastMoveAt) / 950);
       cursorX += (targetX - cursorX) * 0.22;
       cursorY += (targetY - cursorY) * 0.22;
 
       context!.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context!.clearRect(0, 0, width, height);
-      const dotColor = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#71819a';
       context!.fillStyle = dotColor;
       context!.strokeStyle = dotColor;
 
@@ -145,9 +149,9 @@ function CursorDotField() {
           const distance = Math.hypot(dx, dy);
           const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * opacity;
           const offset = influence * 7;
-          context!.globalAlpha = 0.19 + influence * 0.34;
+          context!.globalAlpha = 0.24 + influence * 0.42;
           context!.beginPath();
-          context!.arc(x + (distance ? dx / distance * offset : 0), y + (distance ? dy / distance * offset : 0), 1.1 + influence * 1.1, 0, Math.PI * 2);
+          context!.arc(x + (distance ? dx / distance * offset : 0), y + (distance ? dy / distance * offset : 0), 1.15 + influence * 1.25, 0, Math.PI * 2);
           context!.fill();
 
           if (influence > 0 && x + spacing < width) {
@@ -175,16 +179,7 @@ function CursorDotField() {
         }
       }
 
-      while (trail.length && time - trail[0].time > 360) trail.shift();
-      trail.forEach((point) => {
-        const age = (time - point.time) / 360;
-        context!.globalAlpha = (1 - age) * 0.3;
-        context!.beginPath();
-        context!.arc(point.x, point.y, 1.4 * (1 - age * 0.45), 0, Math.PI * 2);
-        context!.fill();
-      });
-
-      if (opacity > 0 || trail.length) frame = requestAnimationFrame(draw);
+      if (opacity > 0) frame = requestAnimationFrame(draw);
     };
 
     const scheduleDraw = () => {
@@ -205,10 +200,6 @@ function CursorDotField() {
 
       const x = event.clientX;
       const y = event.clientY;
-      const previous = trail[trail.length - 1];
-      if (!previous || Math.hypot(x - previous.x, y - previous.y) >= 12) {
-        trail.push({ x, y, time: performance.now() });
-      }
       targetX = x;
       targetY = y;
       lastMoveAt = performance.now();
@@ -216,10 +207,12 @@ function CursorDotField() {
     };
     const onMotionPreferenceChange = (event: MediaQueryListEvent) => {
       reducedMotion = event.matches;
-      trail.length = 0;
       scheduleDraw();
     };
-    const themeObserver = new MutationObserver(scheduleDraw);
+    const themeObserver = new MutationObserver(() => {
+      dotColor = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#71819a';
+      scheduleDraw();
+    });
 
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -586,7 +579,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
     const email = String(data.email).trim().toLowerCase();
     try {
       if (isSupabaseConfigured) {
-        const response = await fetch(`${WEBSITE_API_ORIGIN}/api/v1/public/website/waitlist`, {
+        const response = await apiFetch('/api/v1/public/website/waitlist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -595,7 +588,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
             country: String(data.country).trim(),
             consent: data.consent === 'true'
           })
-        });
+        }, { allowReplay: true });
         const result = await response.json() as {
           alreadyJoined?: unknown;
           verificationRequired?: unknown;
@@ -992,11 +985,11 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
 
     try {
       if (isSupabaseConfigured) {
-        const response = await fetch(`${WEBSITE_API_ORIGIN}/api/v1/public/website/research`, {
+        const response = await apiFetch('/api/v1/public/website/research', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
-        });
+        }, { allowReplay: true });
         const result = await response.json() as {
           code?: unknown;
           message?: unknown;
@@ -1226,34 +1219,52 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
 
 function Footer({ productPage = false }: { productPage?: boolean }) {
   const wordmarkRef = useRef<HTMLDivElement>(null);
-  const [wordmarkVisible, setWordmarkVisible] = useState(false);
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const section = wordmarkRef.current;
     if (!section) return;
-    if (reducedMotion.matches || typeof IntersectionObserver === 'undefined') {
-      setWordmarkVisible(true);
-      return;
-    }
+    const letters = Array.from(section.querySelectorAll<HTMLElement>('.footer-wordmark-letter'));
+    const brand = section.querySelector<HTMLElement>('.footer-wordmark-brand');
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const letterStep = 0.11;
+    let frame = 0;
 
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setWordmarkVisible(true);
-      observer.disconnect();
-    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
-    const onMotionPreferenceChange = (event: MediaQueryListEvent) => {
-      if (!event.matches) return;
-      setWordmarkVisible(true);
-      observer.disconnect();
+    const setLetterProgress = (element: HTMLElement, progress: number) => {
+      element.style.setProperty('--wordmark-opacity', String(progress));
+      element.style.setProperty('--wordmark-offset', `${(1 - progress) * 0.42}em`);
     };
+    const updateProgress = () => {
+      frame = 0;
+      const start = window.innerHeight * 0.98;
+      const end = window.innerHeight * 0.56;
+      const scrollProgress = motionPreference.matches
+        ? 1
+        : Math.max(0, Math.min(1, (start - section.getBoundingClientRect().top) / (start - end)));
+      const letterTravel = 1 - letterStep * (letters.length - 1);
 
-    observer.observe(section);
-    reducedMotion.addEventListener('change', onMotionPreferenceChange);
+      if (brand) setLetterProgress(brand, Math.min(1, scrollProgress / letterTravel));
+      letters.forEach((letter, index) => {
+        const progress = (scrollProgress - letterStep * index) / letterTravel;
+        setLetterProgress(letter, Math.max(0, Math.min(1, progress)));
+      });
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateProgress);
+    };
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
+
+    resizeObserver.observe(document.body);
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    motionPreference.addEventListener('change', scheduleUpdate);
+    updateProgress();
 
     return () => {
-      reducedMotion.removeEventListener('change', onMotionPreferenceChange);
-      observer.disconnect();
+      resizeObserver.disconnect();
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      motionPreference.removeEventListener('change', scheduleUpdate);
+      if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
 
@@ -1271,11 +1282,11 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
       <div className="footer-group"><h3>Access</h3><a href="/get-app">Get the app</a><a href="/waitlist">Join the waitlist</a></div>
       <div className="footer-group"><h3>Trust</h3><a href={productPage ? '/#security' : '#security'}>Security</a><a href={productPage ? '/#faq' : '#faq'}>FAQ</a><a href={productPage ? '/#status' : '#status'}>Product status</a></div>
       <div className="footer-group"><h3>Legal</h3><a href="/privacy">Privacy notice</a><a href="/terms">Terms of use</a></div>
-      <div className={`footer-wordmark-section${wordmarkVisible ? ' is-visible' : ''}`} ref={wordmarkRef}>
+      <div className="footer-wordmark-section" ref={wordmarkRef}>
         <div className="footer-wordmark" role="img" aria-label="Orvexa">
           <span className="footer-wordmark-brand" aria-hidden="true"><BrandGlyph size={80} /></span>
           <span className="footer-wordmark-name" aria-hidden="true">{[...wordmark].map((letter, index) => {
-            return <span className="footer-wordmark-letter" key={`${letter}-${index}`} style={{ '--letter-delay': `${index * 70}ms` } as React.CSSProperties}>{letter}</span>;
+            return <span className="footer-wordmark-letter" key={`${letter}-${index}`}>{letter}</span>;
           })}</span>
         </div>
       </div>
@@ -1411,7 +1422,7 @@ function VerifyEmailPage() {
     setStatus('confirming');
     setMessage('');
     try {
-      const response = await fetch(`${WEBSITE_API_ORIGIN}/api/v1/public/website/verify-email`, {
+      const response = await apiFetch('/api/v1/public/website/verify-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token })
