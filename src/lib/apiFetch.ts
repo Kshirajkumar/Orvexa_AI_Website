@@ -21,6 +21,7 @@ export async function apiFetch(
   }
 
   const request = new Request(primaryUrl, init);
+  request.headers.set('X-Client-Application', 'orvexa-website');
   const method = request.method.toUpperCase();
   const replaySafe = ['GET', 'HEAD', 'OPTIONS'].includes(method) || options.allowReplay === true;
   const primaryAttempts = replaySafe ? PRIMARY_RETRY_DELAYS_MS.length + 1 : 1;
