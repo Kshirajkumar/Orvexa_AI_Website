@@ -1,7 +1,10 @@
 const PRIMARY_API_ORIGIN = 'https://api.getorvexa.in';
 const FALLBACK_API_ORIGIN = 'https://orvexa-ai-8vbc.onrender.com';
 const FALLBACK_HEADER = 'X-API-Fallback';
-const API_TIMEOUT_MS = 15_000;
+const API_TIMEOUT_MS = 10_000;
+const PRIMARY_RETRY_DELAYS_MS = [1_000, 2_500];
+const FALLBACK_RETRY_DELAY_MS = 1_000;
+const FALLBACK_MAX_ATTEMPTS = 2;
 
 type ApiFetchOptions = {
   allowReplay?: boolean;
@@ -25,42 +28,95 @@ export async function apiFetch(
   const method = request.method.toUpperCase();
   const replaySafe = ['GET', 'HEAD', 'OPTIONS'].includes(method) || options.allowReplay === true;
   const fallbackSeed = request.clone();
-  const callerSignal = request.signal;
-  const controller = new AbortController();
-  let timedOut = false;
-  const abortForCaller = () => controller.abort(callerSignal.reason);
-  if (callerSignal.aborted) {
-    controller.abort(callerSignal.reason);
-  } else {
-    callerSignal.addEventListener('abort', abortForCaller, { once: true });
-  }
-  const timeout = replaySafe
-    ? setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, API_TIMEOUT_MS)
-    : undefined;
+  const primaryAttempts = replaySafe ? PRIMARY_RETRY_DELAYS_MS.length + 1 : 1;
+  let fallbackReason = 'network-error';
 
-  let response: Response;
-  try {
-    response = await globalThis.fetch(new Request(request, { signal: controller.signal }));
-  } catch (error) {
-    if (!replaySafe || callerSignal.aborted) throw error;
-    return sendFallback(fallbackSeed, timedOut ? 'timeout' : 'network-error');
-  } finally {
-    if (timeout !== undefined) clearTimeout(timeout);
-    callerSignal.removeEventListener('abort', abortForCaller);
+  for (let attempt = 0; attempt < primaryAttempts; attempt += 1) {
+    try {
+      const response = await fetchWithTimeout(request, replaySafe);
+      if (!replaySafe || !isRetryableStatus(response.status)) return response;
+      fallbackReason = `http-${response.status}`;
+    } catch (error) {
+      if (!replaySafe || request.signal.aborted) throw error;
+      fallbackReason = error instanceof ApiRequestTimeoutError ? 'timeout' : 'network-error';
+    }
+
+    if (attempt < primaryAttempts - 1) {
+      await delay(PRIMARY_RETRY_DELAYS_MS[attempt], request.signal);
+    }
   }
 
-  if (!replaySafe || !isRetryableStatus(response.status)) return response;
-  return sendFallback(fallbackSeed, `http-${response.status}`);
+  return sendFallback(fallbackSeed, fallbackReason, replaySafe);
 }
 
-function sendFallback(seed: Request, reason: string): Promise<Response> {
+async function fetchWithTimeout(seed: Request, timeoutEnabled: boolean): Promise<Response> {
+  if (!timeoutEnabled) return globalThis.fetch(seed);
+
+  const controller = new AbortController();
+  const abortForCaller = () => controller.abort(seed.signal.reason);
+  if (seed.signal.aborted) {
+    controller.abort(seed.signal.reason);
+  } else {
+    seed.signal.addEventListener('abort', abortForCaller, { once: true });
+  }
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, API_TIMEOUT_MS);
+
+  try {
+    return await globalThis.fetch(new Request(seed, { signal: controller.signal }));
+  } catch (error) {
+    if (timedOut && !seed.signal.aborted) throw new ApiRequestTimeoutError();
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    seed.signal.removeEventListener('abort', abortForCaller);
+  }
+}
+
+async function sendFallback(seed: Request, reason: string, replaySafe: boolean): Promise<Response> {
   const originalUrl = new URL(seed.url);
   const fallbackUrl = new URL(`${originalUrl.pathname}${originalUrl.search}`, FALLBACK_API_ORIGIN);
-  const fallbackRequest = new Request(fallbackUrl, seed);
-  const headers = new Headers(fallbackRequest.headers);
+  const headers = new Headers(seed.headers);
   headers.set(FALLBACK_HEADER, reason);
-  return globalThis.fetch(new Request(fallbackRequest, { headers }));
+  const fallbackRequest = new Request(new Request(fallbackUrl, seed), { headers });
+
+  const maxAttempts = replaySafe ? FALLBACK_MAX_ATTEMPTS : 1;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const response = await fetchWithTimeout(fallbackRequest, replaySafe);
+      if (!isRetryableStatus(response.status) || attempt === maxAttempts - 1) return response;
+    } catch (error) {
+      if (seed.signal.aborted || attempt === maxAttempts - 1) throw error;
+    }
+    await delay(FALLBACK_RETRY_DELAY_MS, seed.signal);
+  }
+
+  throw new Error('The API fallback could not be reached.');
+}
+
+class ApiRequestTimeoutError extends Error {
+  constructor() {
+    super('The API request timed out.');
+    this.name = 'ApiRequestTimeoutError';
+  }
+}
+
+function delay(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, milliseconds);
+    const abort = () => {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', abort);
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+  });
 }
