@@ -66,7 +66,7 @@ async function fetchWithTimeout(seed: Request, timeoutEnabled: boolean): Promise
   }, API_TIMEOUT_MS);
 
   try {
-    return await globalThis.fetch(new Request(seed, { signal: controller.signal }));
+    return await globalThis.fetch(new Request(seed.clone(), { signal: controller.signal }));
   } catch (error) {
     if (timedOut && !seed.signal.aborted) throw new ApiRequestTimeoutError();
     throw error;
