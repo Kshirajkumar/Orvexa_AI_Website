@@ -518,10 +518,16 @@ export function ClientPortalPage() {
         // interval retries the authoritative backend check.
       }
     };
-    const timer = window.setInterval(() => void verifyLiveAccess(), 5000);
+    const intervalMs = 60_000 + Math.floor(Math.random() * 15_000);
+    const timer = window.setInterval(() => void verifyLiveAccess(), intervalMs);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void verifyLiveAccess();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       disposed = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [handlePortalAccessRevoked, portal, session?.access_token]);
 
