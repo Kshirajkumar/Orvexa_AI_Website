@@ -500,22 +500,35 @@ export function ClientPortalPage() {
     return () => { disposed = true; };
   }, [handlePortalAccessRevoked, session?.access_token]);
 
+  const hasPortal = Boolean(portal);
   useEffect(() => {
-    if (!session?.access_token || !portal || authFlowInProgress.current) return undefined;
+    if (!session?.access_token || !hasPortal || authFlowInProgress.current) return undefined;
     let disposed = false;
+    let inFlight = false;
+    let activeController: AbortController | null = null;
     const verifyLiveAccess = async () => {
+      if (disposed || inFlight || authFlowInProgress.current) return;
+      inFlight = true;
+      const controller = new AbortController();
+      activeController = controller;
       try {
         await readResponse<{ client: PortalData['client']; email: string }>(await apiFetch(
           '/api/v1/client-portal/me',
-          { headers: { Authorization: `Bearer ${session.access_token}` } },
+          {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            signal: controller.signal,
+          },
         ));
       } catch (requestError) {
-        if (disposed) return;
+        if (disposed || controller.signal.aborted) return;
         if (requestError instanceof PortalRequestError && ['client_deleted', 'portal_access_revoked', 'portal_access_paused'].includes(requestError.code || '')) {
           await handlePortalAccessRevoked(requestError.message, requestError.code);
         }
         // Temporary network/5xx failures do not sign the client out. The next
         // interval retries the authoritative backend check.
+      } finally {
+        if (activeController === controller) activeController = null;
+        inFlight = false;
       }
     };
     const intervalMs = 60_000 + Math.floor(Math.random() * 15_000);
@@ -526,10 +539,11 @@ export function ClientPortalPage() {
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       disposed = true;
+      activeController?.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [handlePortalAccessRevoked, portal, session?.access_token]);
+  }, [handlePortalAccessRevoked, hasPortal, session?.access_token]);
 
   const clearPastedFile = useCallback(() => {
     setPastedFile(null);
