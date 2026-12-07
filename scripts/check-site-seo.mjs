@@ -25,7 +25,9 @@ for (const section of [
 ]) {
   assert.ok(llms.includes(section), `AI-readable guide section: ${section}`);
 }
-assert.ok(llms.includes('TaxFlow AI does not currently file tax returns'));
+assert.ok(llms.includes('Orvexa AI does not currently file tax returns'));
+assert.ok(llms.includes('# Orvexa AI'));
+assert.ok(!llms.includes('TaxFlow AI'), 'generated AI guide must not retain the former brand');
 assert.ok(llms.includes('not currently available to download'));
 const portalPage = manifest.pages.find((page) => page.path === '/portal');
 assert.ok(portalPage);
@@ -52,7 +54,7 @@ for (const page of manifest.pages) {
     twitterCard: html.match(/<meta name="twitter:card" content="([^"]+)" \/>/)?.[1]
   };
 
-  assert.equal(meta.title, `${page.title} | TaxFlow AI`, `${page.path} title`);
+  assert.equal(meta.title, `${page.title} | Orvexa AI`, `${page.path} title`);
   assert.equal(meta.description, page.description, `${page.path} description`);
   assert.equal(meta.canonical, canonicalUrl, `${page.path} canonical URL`);
   assert.equal(meta.robots, page.indexable ? 'index, follow, max-image-preview:large' : 'noindex, nofollow', `${page.path} robots`);
@@ -74,6 +76,11 @@ for (const page of manifest.pages) {
   assert.ok(jsonLd, `${page.path} JSON-LD`);
   const schema = JSON.parse(jsonLd);
   assert.ok(schema['@graph'].some((entity) => entity['@type'] === 'Organization'));
+  const organization = schema['@graph'].find((entity) => entity['@type'] === 'Organization');
+  const website = schema['@graph'].find((entity) => entity['@type'] === 'WebSite');
+  assert.equal(organization.name, 'Orvexa AI');
+  assert.equal(website.name, 'Orvexa AI');
+  assert.equal(website.inLanguage, 'en-IN');
   const webpage = schema['@graph'].find((entity) => ['WebPage', 'CollectionPage'].includes(entity['@type']));
   assert.equal(webpage.name, page.title);
   assert.equal(webpage.keywords, page.topics.join(', '));
