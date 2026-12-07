@@ -25,6 +25,14 @@ function socialPageHtml() {
         const escapedTitle = escapeAttribute(page.title);
         const escapedDescription = escapeAttribute(page.description);
         const escapedImageAlt = escapeAttribute(page.imageAlt);
+        const fallbackContent = `<noscript>
+          <main class="crawler-fallback">
+            <h1>${escapedTitle}</h1>
+            <p>${escapeAttribute(page.summary)}</p>
+            <h2>Topics covered</h2>
+            <ul>${page.topics.map((topic: string) => `<li>${escapeAttribute(topic)}</li>`).join('')}</ul>
+          </main>
+        </noscript>`;
         const schema = {
           '@context': 'https://schema.org',
           '@graph': [
@@ -106,12 +114,13 @@ function socialPageHtml() {
   <script type="application/ld+json">${structuredData}</script>
 </head>`
           );
+        const htmlWithCrawlerFallback = html.replace('<div id="root"></div>', `<div id="root">${fallbackContent}</div>`);
         const filePath = page.path === '/'
           ? resolve(outputDirectory, 'index.html')
           : resolve(outputDirectory, page.path.slice(1), 'index.html');
 
         await mkdir(dirname(filePath), { recursive: true });
-        await writeFile(filePath, html);
+        await writeFile(filePath, htmlWithCrawlerFallback);
       }
     }
   };
