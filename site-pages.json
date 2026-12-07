@@ -5,7 +5,7 @@
       "path": "/",
       "slug": "home",
       "title": "Tax Workflow Software for Chartered Accountants",
-      "description": "Orvexa is an India-first tax-practice workflow workspace for Chartered Accountants. Organize client documents, prepare information with AI assistance, and keep review decisions with the accountant.",
+      "description": "Orvexa helps Indian Chartered Accountants organize client documents, prepare information with AI assistance, and manage tax workflows with accountant-led review.",
       "summary": "The Orvexa AI homepage describes an India-first tax-practice workflow product for independent Chartered Accountants. It explains invited-client document collection, organized tax documents, optional AI-assisted information preparation, and accountant-led review. It distinguishes current demo status from roadmap capabilities.",
       "topics": [
         "Tax workflow software for Chartered Accountants",
@@ -22,8 +22,8 @@
     {
       "path": "/product",
       "slug": "product",
-      "title": "Orvexa AI Product & Workflow for CA Firms",
-      "description": "Explore Orvexa's workflow for solo CAs and small firms: invited-client document collection, file organization, AI-assisted invoice information extraction, and accountant-led review.",
+      "title": "Tax Workflow Product & Features for CA Firms",
+      "description": "Explore Orvexa's CA workflow for client document collection, file organization, AI-assisted invoice extraction, and accountant-led review.",
       "summary": "The product page explains Orvexa AI's intended workflow for solo Chartered Accountants and small practices, separating current internal-demo functionality from capabilities still in development.",
       "topics": [
         "Tax workflow software for CA firms",
@@ -40,8 +40,8 @@
     {
       "path": "/workflow-comparison",
       "slug": "workflow-comparison",
-      "title": "CA Document Workflow: Manual Process vs Orvexa AI",
-      "description": "Compare common manual document-work steps with Orvexa's intended CA workflow for client uploads, document organization, AI-assisted preparation, and professional review.",
+      "title": "CA Document Workflow: Manual vs AI-Assisted",
+      "description": "See how Orvexa connects client uploads, document organization, AI-assisted preparation, and accountant review in a CA practice workflow.",
       "summary": "A qualitative comparison of manual document-heavy accounting work and the connected workflow Orvexa is designed to support. It does not claim measured time savings, accuracy rates, or customer outcomes.",
       "topics": [
         "CA document workflow",
@@ -57,7 +57,7 @@
     {
       "path": "/get-app",
       "slug": "get-app",
-      "title": "Orvexa AI Desktop App for Chartered Accountants",
+      "title": "Desktop Tax Workflow App for Chartered Accountants",
       "description": "The Orvexa AI desktop workspace is in development for independent Chartered Accountants. Review the planned workflow and request early-access updates.",
       "summary": "The get-app page explains the planned desktop workspace for independent Chartered Accountants. The application is in development and is not yet available to install.",
       "topics": [
@@ -73,7 +73,7 @@
     {
       "path": "/waitlist",
       "slug": "waitlist",
-      "title": "Orvexa AI Early Access for Chartered Accountants",
+      "title": "Early Access for Chartered Accountants",
       "description": "Request early-access updates for Orvexa AI, a tax-practice workflow workspace designed for independent Chartered Accountants and small practices in India.",
       "summary": "The waitlist page lets Chartered Accountants request occasional early-access updates. Joining is free, does not guarantee access, and does not require client documents or payment details.",
       "topics": [
@@ -89,7 +89,7 @@
     {
       "path": "/research",
       "slug": "research",
-      "title": "CA Practice Workflow Survey: Help Shape Orvexa AI",
+      "title": "CA Practice Workflow Survey",
       "description": "Share how your CA practice collects documents, prepares tax work, and manages client follow-ups to help shape Orvexa AI's product direction.",
       "summary": "A product-research survey for Chartered Accountants to understand real practice workflows, pain points, feature priorities, and pricing expectations.",
       "topics": [
@@ -105,7 +105,7 @@
     {
       "path": "/privacy",
       "slug": "privacy",
-      "title": "Orvexa AI Privacy Notice",
+      "title": "Privacy Notice",
       "description": "Read how the Orvexa AI website, waitlist, research survey, analytics, and invited-client portal collect, use, and protect information.",
       "summary": "The privacy notice explains waitlist and survey responses, client-portal document handling, Vercel analytics and performance measurements, service providers, and visitor choices.",
       "topics": [
@@ -122,7 +122,7 @@
     {
       "path": "/terms",
       "slug": "terms",
-      "title": "Orvexa AI Website Terms of Use",
+      "title": "Website Terms of Use",
       "description": "Review the terms governing the Orvexa AI website, early-access waitlist, product research survey, and invited-client portal.",
       "summary": "The terms explain acceptable website and portal use, the limits of joining the waitlist, and that website content is informational rather than professional advice.",
       "topics": [
@@ -138,8 +138,8 @@
     {
       "path": "/portal",
       "slug": "portal",
-      "title": "Orvexa AI Invited-Client Portal",
-      "description": "A private portal for clients invited by their accounting practice to share supported documents.",
+      "title": "Invited-Client Document Portal",
+      "description": "Sign in to the private Orvexa client portal to share supported documents with the Chartered Accountant or practice that invited you.",
       "summary": "The client portal is a private, invitation-only destination for clients sharing supported documents with their accounting practice. It is not a public signup or marketing page.",
       "topics": [
         "Private client document portal",
@@ -153,8 +153,8 @@
     {
       "path": "/reset-password",
       "slug": "reset-password",
-      "title": "Reset Your Orvexa AI Password",
-      "description": "Securely reset the password associated with your Orvexa AI account.",
+      "title": "Password Reset",
+      "description": "Securely reset the password for your Orvexa AI client portal or practice account.",
       "summary": "A secure, non-indexed password recovery page for Orvexa AI accounts.",
       "topics": [
         "Orvexa AI account security",
@@ -167,7 +167,7 @@
     {
       "path": "/sitemap",
       "slug": "sitemap",
-      "title": "Orvexa AI Website Directory",
+      "title": "Website Directory",
       "description": "Browse the Orvexa AI website, product information, early-access pages, client portal guidance, and policies.",
       "summary": "The website directory links to every Orvexa AI page and briefly explains what visitors can find there, including product information, early access, legal notices, and the invitation-only client portal.",
       "topics": [
