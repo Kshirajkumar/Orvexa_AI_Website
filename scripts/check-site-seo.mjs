@@ -63,6 +63,9 @@ for (const page of manifest.pages) {
   assert.equal(meta.openGraphUrl, canonicalUrl, `${page.path} Open Graph URL`);
   assert.equal(meta.openGraphImage, imageUrl, `${page.path} Open Graph screenshot URL`);
   assert.equal(meta.twitterCard, 'summary_large_image', `${page.path} Twitter card`);
+  assert.ok(html.includes('<noscript>'), `${page.path} no-JavaScript crawl fallback`);
+  assert.ok(html.includes(page.summary.replace(/&/g, '&amp;')), `${page.path} static summary`);
+  for (const topic of page.topics) assert.ok(html.includes(topic), `${page.path} static topic: ${topic}`);
   assert.ok(sitemapUrls.includes(canonicalUrl) === page.indexable, `${page.path} sitemap inclusion`);
   await access(imagePath);
 
