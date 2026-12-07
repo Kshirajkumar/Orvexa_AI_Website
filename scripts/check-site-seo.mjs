@@ -56,6 +56,8 @@ for (const page of manifest.pages) {
 
   assert.equal(meta.title, `${page.title} | Orvexa AI`, `${page.path} title`);
   assert.equal(meta.description, page.description, `${page.path} description`);
+  assert.ok(meta.title.length <= 65, `${page.path} title should stay concise`);
+  assert.ok(meta.description.length >= 70 && meta.description.length <= 165, `${page.path} meta description length`);
   assert.equal(meta.canonical, canonicalUrl, `${page.path} canonical URL`);
   assert.equal(meta.robots, page.indexable ? 'index, follow, max-image-preview:large' : 'noindex, nofollow', `${page.path} robots`);
   assert.equal(meta.openGraphTitle, page.title, `${page.path} Open Graph title`);
