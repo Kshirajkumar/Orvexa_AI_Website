@@ -1,4 +1,4 @@
--- Validation survey for Orvexa AI website
+-- Validation survey for the Orvexa website
 -- Run this in the same Supabase project as website_waitlist
 -- Links to website_waitlist via email for cohort analysis
 

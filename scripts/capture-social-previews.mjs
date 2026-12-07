@@ -26,6 +26,7 @@ try {
   await mkdir(resolve('dist/social'), { recursive: true });
 
   for (const pageInfo of pages) {
+    if (pageInfo.socialImage === false) continue;
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));

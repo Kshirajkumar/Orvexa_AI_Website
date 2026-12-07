@@ -440,7 +440,7 @@ export function ClientPortalPage() {
   }, [inviteToken, registrationHandoffEmail]);
 
   useEffect(() => {
-    document.title = 'Secure client portal — Orvexa AI';
+    document.title = 'Secure client portal — Orvexa';
     if (!isSupabaseConfigured || !supabase) {
       setError('The client portal sign-in service is not configured. Please contact your practice.');
       setAuthReady(true);

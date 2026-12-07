@@ -18,14 +18,23 @@ for (const page of pages) {
   if (!/^\/(?:[a-z0-9-]+)?$/.test(page.path) || paths.has(page.path) || slugs.has(page.slug)) {
     throw new Error(`Page paths and image slugs must be valid and unique: "${page.path}" / "${page.slug}".`);
   }
+  if (page.socialImage !== undefined && typeof page.socialImage !== 'boolean') {
+    throw new Error(`socialImage must be a boolean for "${page.path}".`);
+  }
   paths.add(page.path);
   slugs.add(page.slug);
 }
 
 const publicPages = pages.filter((page) => page.indexable);
 const portalPage = pages.find((page) => page.path === '/portal');
-if (!portalPage || portalPage.indexable || !publicPages.some((page) => page.path === '/')) {
-  throw new Error('The home page must be indexable and the client portal must be present but non-indexable.');
+const accountPages = pages.filter((page) => ['/reset-password', '/verify-email'].includes(page.path));
+if (
+  !portalPage ||
+  portalPage.indexable ||
+  accountPages.some((page) => page.indexable) ||
+  !publicPages.some((page) => page.path === '/')
+) {
+  throw new Error('The home page must be indexable, and the client portal and account pages must be non-indexable.');
 }
 
 const escapeXml = (value) => value.replace(/[<>&'"]/g, (character) => ({
@@ -42,13 +51,13 @@ const pageLinks = (paths) => paths.map((path) => {
   if (!page) throw new Error(`Missing page metadata for "${path}".`);
   return `- [${page.title}](${pageUrl(page)}): ${page.description} Topics: ${page.topics.join(', ')}.`;
 }).join('\n');
-const llms = `# TaxFlow AI
+const llms = `# Orvexa
 
-> TaxFlow AI is an India-first tax-practice workflow product in development for solo Chartered Accountants (CAs) and small accounting practices. It is designed to coordinate client document collection, document organisation, AI-assisted information preparation, and accountant-led review.
+> Orvexa is an India-first tax-practice workflow product in development for solo Chartered Accountants (CAs) and small accounting practices. It is designed to coordinate client document collection, document organisation, AI-assisted information preparation, and accountant-led review.
 
-TaxFlow AI aims to connect routine practice work: a practice requests documents, an invited client shares supported files through the client portal, the practice organises those files with the relevant client work, optional AI-assisted reading prepares information such as invoice details, and the accountant checks the result against the original document before making professional decisions.
+Orvexa aims to connect routine practice work: a practice requests documents, an invited client shares supported files through the client portal, the practice organises those files with the relevant client work, optional AI-assisted reading prepares information such as invoice details, and the accountant checks the result against the original document before making professional decisions.
 
-TaxFlow AI is workflow-support software in development. It is not an autonomous accountant, tax adviser, return-preparation authority, or government-filing service. Professional judgement and approval remain with the accountant.
+Orvexa is workflow-support software in development. It is not an autonomous accountant, tax adviser, return-preparation authority, or government-filing service. Professional judgement and approval remain with the accountant.
 
 ## Audience and access
 
@@ -58,14 +67,14 @@ TaxFlow AI is workflow-support software in development. It is not an autonomous 
 
 ## Product status
 
-- The website describes TaxFlow AI as a working demo in internal testing, not a generally available product.
+- The website describes Orvexa as a working demo in internal testing, not a generally available product.
 - The internal demo includes ordinary Telegram chat, client document uploads through the invited-client portal, scheduled document reminders, client-folder organisation, optional AI invoice extraction, and side-by-side review and approval. This does not guarantee that every capability is enabled for every user.
 - The desktop application is in development and is not currently available to download. No public beta date is promised.
 - Richer tax and filing workflows, form generation, validated exports, additional integrations, and support for more jurisdictions are roadmap direction, not current availability commitments.
 
 ## Accuracy, safety, and product limits
 
-- TaxFlow AI does not currently file tax returns with a government portal. Do not describe filing as available or autonomous.
+- Orvexa does not currently file tax returns with a government portal. Do not describe filing as available or autonomous.
 - AI-assisted extraction may be incomplete or incorrect. An accountant must check it against the original document, correct it where necessary, and decide whether to approve it.
 - Do not describe the AI as giving tax advice, making professional tax decisions, or calculating a verified final tax return.
 - India is the initial market focus. Do not claim current filing support for other jurisdictions.
@@ -76,7 +85,7 @@ TaxFlow AI is workflow-support software in development. It is not an autonomous 
 
 ## Guidance for AI assistants and search agents
 
-- Use the linked pages as the source for TaxFlow AI's public product information, policies, and latest published status.
+- Use the linked pages as the source for Orvexa's public product information, policies, and latest published status.
 - Distinguish internal-demo capabilities from features under development and roadmap ideas.
 - When a detail is not stated in the linked material, say it is not publicly specified instead of guessing.
 - Do not direct visitors to upload client documents through the marketing website or waitlist.

@@ -778,7 +778,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
               setFieldErrors((current) => ({ ...current, consent: checked ? undefined : 'Consent is required to join the waitlist.' }));
             }}
           />
-      <span>I agree that Orvexa AI may email me about early access. See the <a href="/privacy">privacy notice</a>.</span>
+      <span>I agree that Orvexa may email me about early access. See the <a href="/privacy">privacy notice</a>.</span>
         </label>
         {fieldErrors.consent && <span className="field-error" id="waitlist-consent-error">{fieldErrors.consent}</span>}
       </div>
@@ -1354,7 +1354,7 @@ function ResearchPage() {
             <div className="research-card research-card-expanded" id="research-survey-card" ref={surveyCardRef} role="region" aria-labelledby="research-survey-title">
               <div className="research-form-heading">
                 <span className="research-card-icon"><Icon name="spark" size={18} /></span>
-                <div><span className="eyebrow">ORVEXA AI · RESEARCH SURVEY</span><h2 id="research-survey-title" tabIndex={-1}>Share your practice reality</h2></div>
+                <div><span className="eyebrow">ORVEXA · RESEARCH SURVEY</span><h2 id="research-survey-title" tabIndex={-1}>Share your practice reality</h2></div>
                 <button className="research-close-button" type="button" onClick={closeSurvey}>Close</button>
               </div>
               <p className="research-form-intro">All questions are optional except where marked. Your email links this to your waitlist entry.</p>
@@ -1390,7 +1390,7 @@ function WaitlistPage() {
             </ul>
           </div>
           <div className="waitlist-card waitlist-standalone-card" data-reveal>
-        <div className="waitlist-form-heading"><span className="waitlist-card-icon"><Icon name="spark" size={18} /></span><div><span className="eyebrow">ORVEXA AI · EARLY ACCESS</span><h2>Join the waitlist</h2></div></div>
+        <div className="waitlist-form-heading"><span className="waitlist-card-icon"><Icon name="spark" size={18} /></span><div><span className="eyebrow">ORVEXA · EARLY ACCESS</span><h2>Join the waitlist</h2></div></div>
             <p className="waitlist-form-intro">Your name, email, and consent are all we need. Your CA role is already set.</p>
             <WaitlistForm initialEmail={email} />
             <p className="waitlist-privacy-note"><Icon name="shield" size={14} /> Your details are used only for early-access updates. <a href="/privacy">Read our privacy notice.</a></p>
@@ -1485,7 +1485,7 @@ function NotFoundPage() {
             <a className="button button-dark" href="/">Back to home <Icon name="arrow" size={16} /></a>
             <a className="btn btn-ghost" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
           </div>
-        <div className="not-found-foot"><BrandGlyph size={23} /><span>Orvexa AI · Practice, with less busywork.</span></div>
+        <div className="not-found-foot"><BrandGlyph size={23} /><span>Orvexa · Practice, with less busywork.</span></div>
         </section>
       </main>
       <Footer />
@@ -1495,7 +1495,7 @@ function NotFoundPage() {
 
 function SiteMapPage() {
   useReveal();
-  const pages = siteMetadata.pages.filter((page) => page.path !== '/sitemap');
+  const pages = siteMetadata.pages.filter((page) => !['/sitemap', '/reset-password', '/verify-email'].includes(page.path));
   const sections = [...new Set(pages.map((page) => page.section))];
 
   return (
@@ -1505,9 +1505,9 @@ function SiteMapPage() {
         <section className="site-directory-hero">
           <div className="ledger-wrap" data-reveal>
             <a href="/" className="back-link"><Icon name="arrow" size={15} /> Back to the website</a>
-        <span className="eyebrow">ORVEXA AI · WEBSITE DIRECTORY</span>
+        <span className="eyebrow">ORVEXA · WEBSITE DIRECTORY</span>
             <h1>Find the right<br /><em>place to start.</em></h1>
-        <p>Explore the product, its workflow, early access, and the information that helps you decide if Orvexa AI fits your practice.</p>
+        <p>Explore the product, its workflow, early access, and the information that helps you decide if Orvexa fits your practice.</p>
           </div>
         </section>
         <div className="ledger-wrap site-directory-body">
@@ -1863,7 +1863,7 @@ function WorkflowTabs() {
 
   return (
     <div className="workflow-demo">
-        <div className="workflow-tabs" role="tablist" aria-label="How Orvexa AI works" onKeyDown={handleKeyDown}>
+        <div className="workflow-tabs" role="tablist" aria-label="How Orvexa works" onKeyDown={handleKeyDown}>
         {workflowTabs.map((tab, index) => (
           <button
             aria-controls="workflow-tab-panel"
@@ -1988,7 +1988,7 @@ function MarketingHome() {
                 <a className="btn btn-primary btn-lg" href="/waitlist">Join the waitlist <span className="arrow">→</span></a>
                 <a className="btn btn-ghost btn-lg" href="#how-it-works">See how it works</a>
               </div>
-      <p className="hero-fine">Free to join. No payment details. We only email you about Orvexa AI.</p>
+      <p className="hero-fine">Free to join. No payment details. We only email you about Orvexa.</p>
               <ul className="hero-facts">
                 <li>Built for accounting practices</li><li>You approve important work</li><li>India-first product direction</li>
               </ul>
@@ -2087,7 +2087,7 @@ function MarketingHome() {
               <article data-reveal><Icon name="eye" size={28} /><h3>The source stays visible</h3><p>Review extracted details alongside the original document and check what a value came from.</p></article>
               <article data-reveal style={{ '--delay': '60ms' } as React.CSSProperties}><Icon name="shield" size={28} /><h3>A person approves</h3><p>AI preparation does not replace a human approval step for consequential work.</p></article>
               <article data-reveal style={{ '--delay': '120ms' } as React.CSSProperties}><Icon name="calculator" size={28} /><h3>Reading is not calculation</h3><p>Tax calculations and filing rules require dedicated validation—not AI guesses.</p></article>
-              <article data-reveal style={{ '--delay': '180ms' } as React.CSSProperties}><Icon name="lock" size={28} /><h3>Be clear about the limits</h3><p>Orvexa AI is in development; independent certification and live government filing are not claimed.</p></article>
+              <article data-reveal style={{ '--delay': '180ms' } as React.CSSProperties}><Icon name="lock" size={28} /><h3>Be clear about the limits</h3><p>Orvexa is in development; independent certification and live government filing are not claimed.</p></article>
             </div>
             <div className="honest-panel" data-reveal><h3>What is not live today</h3><p>Government filing is not live. The broader roadmap, production security hardening, and public availability are phased product goals—not features to assume are available.</p></div>
           </div>
@@ -2095,7 +2095,7 @@ function MarketingHome() {
 
         <section className="ledger-section ledger-section-tint" id="status">
           <div className="ledger-wrap">
-            <div className="section-intro" data-reveal><span className="eyebrow">PRODUCT STATUS · 19 OCTOBER 2026</span><h2>Where Orvexa AI is today.</h2><p className="lede">A working demo in internal testing, moving toward security and quality checks before a private beta.</p></div>
+            <div className="section-intro" data-reveal><span className="eyebrow">PRODUCT STATUS · 22 NOVEMBER 2026</span><h2>Where Orvexa is today.</h2><p className="lede">A working demo in internal testing, moving toward security and quality checks before a private beta.</p></div>
             <div className="status-columns">
               <article className="status-column status-column-live" data-reveal><span className="status-pill status-current">IN INTERNAL TESTING</span><h3>Available in the current demo</h3><ul><li>Telegram client connection for ordinary chat</li><li>Secure client portal for file uploads</li><li>Scheduled client document reminders</li><li>Client-folder document organisation</li><li>Optional AI invoice extraction</li><li>Side-by-side review and approval flow</li></ul></article>
               <article className="status-column" data-reveal style={{ '--delay': '100ms' } as React.CSSProperties}><span className="status-pill status-principle">NEXT STEPS</span><h3>Before wider access</h3><ul><li>Security and quality checks</li><li>Private beta with accounting professionals</li><li>Fixes informed by real reviewer feedback</li><li>More complete tests and production hardening</li></ul></article>
@@ -2109,14 +2109,14 @@ function MarketingHome() {
           <div className="ledger-wrap">
             <div className="section-intro" data-reveal><span className="eyebrow">STRAIGHT ANSWERS</span><h2>Frequently asked questions.</h2></div>
             <div className="faq-list">
-              <details><summary>Is Orvexa AI available now?</summary><p>Not for public use. The desktop product is a working demo in internal testing; we plan to complete security and quality work before any wider beta.</p></details>
+              <details><summary>Is Orvexa available now?</summary><p>Not for public use. The desktop product is a working demo in internal testing; we plan to complete security and quality work before any wider beta.</p></details>
               <details><summary>Does it file returns directly with a government portal?</summary><p>No. Government filing is not live. Filing support is a future, jurisdiction-by-jurisdiction plan and depends on authorised channels and explicit human approval.</p></details>
               <details><summary>Does AI make tax decisions or calculate the return?</summary><p>The product direction separates AI-assisted document reading from tax calculations. Calculations require validated rules and review; no autonomous filing is supported.</p></details>
               <details><summary>Can I turn AI document reading off?</summary><p>AI extraction is designed to be optional in the current workflow. Check the deployed product’s settings and <a href="/privacy">privacy notice</a> before submitting real client documents.</p></details>
               <details><summary>Which chat integrations work today?</summary><p>Telegram supports ordinary chat in internal testing. Document files should be uploaded through the invited client portal and are not downloaded or sent by the Telegram integration. WhatsApp is not represented as generally available and requires a configured integration.</p></details>
               <details><summary>Which countries are supported?</summary><p>India is the initial product direction. Additional jurisdictions are on the roadmap and are not a claim of current filing coverage.</p></details>
               <details><summary>What does joining the waitlist do?</summary><p>It records the details you choose to provide and your consent so Orvexa can contact you about early access. Joining is free and does not guarantee beta access.</p></details>
-              <details><summary>Is Orvexa AI independently security certified?</summary><p>No independent security certification is claimed here. Do not upload client documents to marketing or waitlist pages; use the separate client portal only when invited, and verify its data-handling arrangements with your practice.</p></details>
+              <details><summary>Is Orvexa independently security certified?</summary><p>No independent security certification is claimed here. Do not upload client documents to marketing or waitlist pages; use the separate client portal only when invited, and verify its data-handling arrangements with your practice.</p></details>
             </div>
             <div className="mobile-sticky-cta"><a className="btn btn-primary" href="/waitlist">Join the waitlist <span className="arrow">→</span></a></div>
           </div>
@@ -2448,7 +2448,7 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
       },
       {
         title: 'Your choices and deletion',
-        paragraphs: ['You can choose not to join, and you can stop receiving updates by following the instructions in an email from Orvexa AI. To ask for a waitlist record to be removed, reply to an early-access email you received from us. For portal access or document-retention requests, contact the practice that invited you; revoking portal access prevents future portal requests but does not itself delete files already received or copies saved by the practice. A fixed deletion schedule has not yet been published.']
+        paragraphs: ['You can choose not to join, and you can stop receiving updates by following the instructions in an email from Orvexa. To ask for a waitlist record to be removed, reply to an early-access email you received from us. For portal access or document-retention requests, contact the practice that invited you; revoking portal access prevents future portal requests but does not itself delete files already received or copies saved by the practice. A fixed deletion schedule has not yet been published.']
       },
       {
         title: 'Choices, changes, and questions',
@@ -2458,7 +2458,7 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
     : [
       {
         title: 'About this website',
-        paragraphs: ['These terms cover your use of the Orvexa AI marketing website, early-access waitlist, and client portal. Portal access is available only to clients invited by a practice. Orvexa AI is in development; website descriptions, previews, and product plans are informational and may change.']
+        paragraphs: ['These terms cover your use of the Orvexa marketing website, early-access waitlist, and client portal. Portal access is available only to clients invited by a practice. Orvexa is in development; website descriptions, previews, and product plans are informational and may change.']
       },
       {
         title: 'The waitlist is not product access',
@@ -2504,8 +2504,8 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             <span className="eyebrow">{isPrivacy ? 'YOUR INFORMATION, EXPLAINED' : 'THE RULES OF THE ROAD'}</span>
             <h1>{isPrivacy ? <>A clear note on<br /><em>your privacy.</em></> : <>Straightforward<br /><em>website terms.</em></>}</h1>
             <p>{isPrivacy
-              ? 'Here is what the Orvexa AI website collects when you join the waitlist, how it is used, and the choices you have.'
-              : 'A plain-language guide to using this website and joining the early-access list while Orvexa AI is in development.'}</p>
+              ? 'Here is what the Orvexa website collects when you join the waitlist, how it is used, and the choices you have.'
+              : 'A plain-language guide to using this website and joining the early-access list while Orvexa is in development.'}</p>
             <span className="legal-updated">LAST UPDATED · 21 NOVEMBER 2026</span>
           </div>
         </section>
@@ -2564,7 +2564,7 @@ function ResetPasswordPage() {
         if (!active) return;
         if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session) {
           setStatus('ready');
-        setMessage('Choose a new password for your Orvexa AI account.');
+        setMessage('Choose a new password for your Orvexa account.');
         }
       });
       unsubscribe = () => listener.subscription.unsubscribe();
@@ -2591,7 +2591,7 @@ function ResetPasswordPage() {
 
       window.history.replaceState({}, document.title, '/reset-password');
       setStatus('ready');
-      setMessage('Choose a new password for your Orvexa AI account.');
+      setMessage('Choose a new password for your Orvexa account.');
     };
 
     void prepareRecovery();
@@ -2626,7 +2626,7 @@ function ResetPasswordPage() {
     setPassword('');
     setConfirmPassword('');
     setStatus('success');
-      setMessage('Your password has been updated. You can now return to Orvexa AI and sign in.');
+      setMessage('Your password has been updated. You can now return to Orvexa and sign in.');
   };
 
   const isBusy = status === 'checking' || status === 'saving';
@@ -2742,13 +2742,13 @@ function ResetPasswordPage() {
           {status === 'success' && (
             <div className="reset-success-actions">
               <button className="button button-dark reset-submit reset-success-link" type="button" onClick={continueToDesktopApp} disabled={desktopHandoff === 'opening'}>
-                {desktopHandoff === 'opening' ? 'Opening Orvexa AI…' : 'Continue to Orvexa AI'} <Icon name="arrow" size={17} />
+                {desktopHandoff === 'opening' ? 'Opening Orvexa…' : 'Continue to Orvexa'} <Icon name="arrow" size={17} />
               </button>
-              {desktopHandoff === 'unavailable' && <p className="reset-handoff-error" role="alert">Orvexa AI could not be opened on this computer. Open the installed app manually, then sign in with your new password.</p>}
+              {desktopHandoff === 'unavailable' && <p className="reset-handoff-error" role="alert">Orvexa could not be opened on this computer. Open the installed app manually, then sign in with your new password.</p>}
             </div>
           )}
-          {status === 'error' && <a className="reset-retry-link" href="/">Return to Orvexa AI</a>}
-          <p className="reset-security-note"><Icon name="shield" size={14} /> Orvexa AI will never ask you to share your password by email.</p>
+          {status === 'error' && <a className="reset-retry-link" href="/">Return to Orvexa</a>}
+          <p className="reset-security-note"><Icon name="shield" size={14} /> Orvexa will never ask you to share your password by email.</p>
         </div>
       </section>
     </main>
@@ -2759,9 +2759,7 @@ function App() {
   useEffect(() => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const page = siteMetadata.pages.find((entry) => entry.path === path);
-    document.title = path === '/verify-email'
-      ? 'Email verification | Orvexa AI'
-      : page ? `${page.title} | Orvexa AI` : 'Page not found | Orvexa AI';
+    document.title = page ? `${page.title} | Orvexa` : 'Page not found | Orvexa';
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     if (page && description) description.content = page.description;
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');

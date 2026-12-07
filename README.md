@@ -1,6 +1,6 @@
-# Taxflow.AI Website
+# Orvexa Website
 
-An independent React, TypeScript, and Vite marketing website for Taxflow.AI.
+An independent React, TypeScript, and Vite marketing website for Orvexa.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ Vite prints the local URL (normally `http://127.0.0.1:5174`). Pages are `/`, `/p
 
 ## Product and workflow pages
 
-- `/workflow-comparison` describes common manual document-work steps alongside TaxFlow's intended workflow. It is qualitative—not a measured time-saving claim—and marks internal testing, human review, and roadmap status.
+- `/workflow-comparison` describes common manual document-work steps alongside Orvexa's intended workflow. It is qualitative—not a measured time-saving claim—and marks internal testing, human review, and roadmap status.
 - `/get-app` explains the product's availability. The install call to action clearly says the app is coming soon and links to the waitlist; it does not imply a download is available.
 - `/portal` is the invited-client file upload portal. Portal access is granted by the practice from the desktop app; the portal does not permit public account creation.
 - `/privacy` and `/terms` describe the marketing site, waitlist, and client portal data flows. They do not claim an independent security certification or replace a signed service agreement.
