@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Analytics } from '@vercel/analytics/react';
-import { SpeedInsights } from '@vercel/speed-insights/react';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { apiFetch } from './lib/apiFetch';
-import { ClientPortalPage } from './portal/ClientPortalPage';
 import siteMetadata from '../site-pages.json';
 import './styles.css';
+
+const Analytics = lazy(() => import('@vercel/analytics/react').then((module) => ({ default: module.Analytics })));
+const SpeedInsights = lazy(() => import('@vercel/speed-insights/react').then((module) => ({ default: module.SpeedInsights })));
+const ClientPortalPage = lazy(() => import('./portal/ClientPortalPage').then((module) => ({ default: module.ClientPortalPage })));
 
 type IconName =
   | 'arrow'
@@ -112,6 +113,9 @@ function CursorDotField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    const canUsePointerEffect = window.matchMedia('(pointer: fine)').matches;
+    if (!canUsePointerEffect) return;
+
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
@@ -2444,7 +2448,7 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
       },
       {
         title: 'Analytics and site performance',
-        paragraphs: ['When enabled for a Vercel deployment, this website uses Vercel Web Analytics for aggregated page-view reports and Speed Insights for performance measurements such as Web Vitals. Vercel may process page paths, referrers, browser and device details, network speed, approximate country, and event timestamps for these reports. Vercel states that Web Analytics does not use third-party cookies and that its analytics and Speed Insights data are not designed to identify individual visitors; see Vercel’s privacy documentation for details. Email query parameters used to prefill the waitlist and research survey and the one-time token fragment on the email-verification page are removed from analytics event URLs. These tools are not loaded on the invitation-only /portal, and this website does not configure custom analytics events.']
+        paragraphs: ['When enabled for a Vercel deployment, this website uses Vercel Web Analytics for aggregated page-view reports and Speed Insights for performance measurements such as Web Vitals. Vercel may process page paths, referrers, browser and device details, network speed, approximate country, and event timestamps for these reports. Vercel’s Web Analytics is cookie-free and the measurements are not designed to identify individual visitors. This website does not set optional advertising or tracking cookies and does not require a cookie consent banner. Essential browser storage is limited to the theme preference and clearly labeled preview-form submissions when a production backend is unavailable. Email query parameters used to prefill the waitlist and research survey and the one-time token fragment on the email-verification page are removed from analytics event URLs. These tools are not loaded on the invitation-only /portal, and this website does not configure custom analytics events.']
       },
       {
         title: 'Your choices and deletion',
@@ -2776,7 +2780,11 @@ function App() {
   }, []);
 
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/portal') return <ClientPortalPage />;
+  if (path === '/portal') return (
+    <Suspense fallback={<main className="client-portal-loading" aria-live="polite"><span>Loading secure portal…</span></main>}>
+      <ClientPortalPage />
+    </Suspense>
+  );
   if (path === '/reset-password') return <ResetPasswordPage />;
   if (path === '/sitemap') return <SiteMapPage />;
   if (path === '/waitlist') return <WaitlistPage />;
@@ -2802,6 +2810,41 @@ function redactEmailPrefill<T extends { url: string }>(event: T): T {
   return { ...event, url: event.url.startsWith('/') ? `${url.pathname}${url.search}` : url.toString() };
 }
 
+function DeferredVercelMonitoring() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let idleId = 0;
+    let timeoutId = 0;
+
+    const schedule = () => {
+      if (active) setReady(true);
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(schedule, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(schedule, 1800);
+    }
+
+    return () => {
+      active = false;
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
+  if (!ready) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <Analytics beforeSend={redactEmailPrefill} />
+      <SpeedInsights beforeSend={redactEmailPrefill} />
+    </Suspense>
+  );
+}
+
 const isPortalPage = window.location.pathname.replace(/\/+$/, '') === '/portal';
 
 createRoot(document.getElementById('root')!).render(
@@ -2809,7 +2852,7 @@ createRoot(document.getElementById('root')!).render(
     <>
       <CursorDotField />
       <App />
-      {!isPortalPage && <><Analytics beforeSend={redactEmailPrefill} /><SpeedInsights beforeSend={redactEmailPrefill} /></>}
+      {!isPortalPage && <DeferredVercelMonitoring />}
     </>
   </React.StrictMode>
 );

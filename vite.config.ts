@@ -128,6 +128,16 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), socialPageHtml()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/@supabase')) return 'supabase';
+            if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'react';
+          }
+        }
+      }
+    },
     define: {
       __SUPABASE_URL__: JSON.stringify(env.SUPABASE_URL ?? ''),
       __SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(env.SUPABASE_PUBLISHABLE_KEY ?? ''),
