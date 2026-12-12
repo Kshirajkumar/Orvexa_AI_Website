@@ -1539,6 +1539,28 @@ function SiteMapPage() {
   );
 }
 
+const DEMO_URL = 'https://demo.getorvexa.in';
+
+function DemoLaunchLink() {
+  return (
+    <a
+      className="demo-launch-link"
+      href={DEMO_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Open the live Orvexa demo in a new tab. It uses fictional sample data and needs no account."
+    >
+      <span className="demo-launch-icon"><Icon name="spark" size={18} /></span>
+      <span className="demo-launch-copy">
+        <span className="demo-launch-status"><i aria-hidden="true" /> LIVE INTERACTIVE DEMO</span>
+        <strong>Explore with sample data</strong>
+        <small>35 fictional clients · no account required</small>
+      </span>
+      <Icon name="arrow" size={17} />
+    </a>
+  );
+}
+
 function GetAppPage() {
   const [showComingSoonMessage, setShowComingSoonMessage] = useState(false);
   useReveal();
@@ -1552,7 +1574,7 @@ function GetAppPage() {
             <a href="/" className="back-link"><Icon name="arrow" size={15} /> Back to overview</a>
             <span className="eyebrow"><span className="status-dot-live" /> BUILT FOR ACCOUNTING PRACTICES</span>
             <h1>One workspace for<br /><em>the work behind the numbers.</em></h1>
-        <p>Orvexa is being designed to bring document collection, AI-assisted preparation and review into a more connected practice workflow. The app is not yet available to install.</p>
+        <p>Orvexa is being designed to bring document collection, AI-assisted preparation and review into a connected practice workflow. While the installable app is in development, explore the demo below with fictional data.</p>
             <div className="get-app-action">
               <button className="get-app-button" type="button" onClick={() => setShowComingSoonMessage(true)}>
                 <span className="get-app-button-icon"><Icon name="download" size={18} /></span>
@@ -1561,6 +1583,7 @@ function GetAppPage() {
               </button>
               <span className="coming-soon-badge"><i /> COMING SOON</span>
             </div>
+            <DemoLaunchLink />
             {showComingSoonMessage && (
               <div className="get-app-message" role="status" aria-live="polite">
                 <span><Icon name="spark" size={17} /></span>
@@ -1992,6 +2015,7 @@ function MarketingHome() {
                 <a className="btn btn-primary btn-lg" href="/waitlist">Join the waitlist <span className="arrow">→</span></a>
                 <a className="btn btn-ghost btn-lg" href="#how-it-works">See how it works</a>
               </div>
+              <DemoLaunchLink />
       <p className="hero-fine">Free to join. No payment details. We only email you about Orvexa.</p>
               <ul className="hero-facts">
                 <li>Built for accounting practices</li><li>You approve important work</li><li>India-first product direction</li>
