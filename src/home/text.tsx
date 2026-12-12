@@ -1,0 +1,98 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useMotionPreference } from '../motion';
+
+/** True once the element has scrolled into view. */
+export function useSeen<T extends Element>(threshold = 0.25) {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || seen) return;
+    if (!('IntersectionObserver' in window)) { setSeen(true); return; }
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setSeen(true); }, { threshold });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [seen, threshold]);
+  return [ref, seen] as const;
+}
+
+/** Counts up to the length of the text. The full text is always laid out, so nothing shifts while typing. */
+function useTypedCount(length: number, start: boolean, delay: number, speed: number) {
+  const { enabled } = useMotionPreference();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) { setCount(length); return; }
+    if (!start) return;
+    let frame = 0;
+    let begin = 0;
+    const tick = (time: number) => {
+      if (!begin) begin = time;
+      const next = Math.max(0, Math.min(length, Math.floor((time - begin - delay) / speed)));
+      setCount(next);
+      if (next < length) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [enabled, start, length, delay, speed]);
+  return count;
+}
+
+export function Typed({ text, start = true, delay = 0, speed = 34, keepCaret = false }: {
+  text: string; start?: boolean; delay?: number; speed?: number; keepCaret?: boolean;
+}) {
+  const count = useTypedCount(text.length, start, delay, speed);
+  const caret = count > 0 && (count < text.length || keepCaret);
+  return (
+    <>
+      <span aria-hidden="true">
+        {text.slice(0, count)}
+        {caret && <i className="ox-caret" />}
+        <span className="ox-ghost">{text.slice(count)}</span>
+      </span>
+      <span className="sr-only">{text}</span>
+    </>
+  );
+}
+
+/** Types a phrase, holds it, deletes it, moves to the next. */
+export function Rotator({ phrases }: { phrases: string[] }) {
+  const { enabled } = useMotionPreference();
+  const [index, setIndex] = useState(0);
+  const [length, setLength] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const phrase = phrases[index];
+
+  useEffect(() => {
+    if (!enabled) return;
+    const done = !deleting && length === phrase.length;
+    const empty = deleting && length === 0;
+    const timer = window.setTimeout(() => {
+      if (done) setDeleting(true);
+      else if (empty) { setDeleting(false); setIndex((value) => (value + 1) % phrases.length); }
+      else setLength((value) => value + (deleting ? -1 : 1));
+    }, done ? 1700 : empty ? 250 : deleting ? 24 : 52);
+    return () => window.clearTimeout(timer);
+  }, [enabled, deleting, length, phrase, phrases.length]);
+
+  if (!enabled) return <span className="ox-rotator">{phrases[0]}</span>;
+  return (
+    <>
+      <span className="ox-rotator" aria-hidden="true">{phrase.slice(0, length)}<i className="ox-caret" /></span>
+      <span className="sr-only">{phrases.join(', ')}</span>
+    </>
+  );
+}
+
+/** Section heading whose words rise out of a mask when it scrolls into view. */
+export function Heading({ children, id }: { children: string; id?: string }) {
+  const [ref, seen] = useSeen<HTMLHeadingElement>(0.4);
+  return (
+    <h2 ref={ref} id={id} className={seen ? 'ox-rise is-in' : 'ox-rise'} aria-label={children}>
+      {children.split(' ').map((word, i) => (
+        <React.Fragment key={`${word}-${i}`}>
+          <span className="ox-word" aria-hidden="true"><span style={{ transitionDelay: `${i * 55}ms` }}>{word}</span></span>{' '}
+        </React.Fragment>
+      ))}
+    </h2>
+  );
+}
