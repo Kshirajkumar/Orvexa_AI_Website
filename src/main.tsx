@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { apiFetch } from './lib/apiFetch';
@@ -86,10 +86,30 @@ function BrandGlyph({ size = 31 }: { size?: number }) {
   );
 }
 
-const motionEnabled = true;
+const MotionContext = createContext<boolean | null>(null);
+
+function MotionProvider({ children }: { children: React.ReactNode }) {
+  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const enabled = !systemReduced;
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event: MediaQueryListEvent) => setSystemReduced(event.matches);
+    preference.addEventListener('change', onChange);
+    return () => preference.removeEventListener('change', onChange);
+  }, []);
+
+  return <MotionContext.Provider value={enabled}>{children}</MotionContext.Provider>;
+}
+
+function useMotionPreference() {
+  const enabled = useContext(MotionContext);
+  if (enabled === null) throw new Error('MotionProvider is required.');
+  return { enabled };
+}
 
 function useReveal() {
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
@@ -115,7 +135,7 @@ function useReveal() {
 
 function CursorDotField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
     const canUsePointerEffect = window.matchMedia('(pointer: fine)').matches;
@@ -325,9 +345,7 @@ function ThemeToggle() {
 function Header({ productPage = false }: { productPage?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<'product' | 'practice' | 'resources' | null>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
   const prefix = productPage ? '/#' : '#';
   const closeMenu = () => {
     setMenuOpen(false);
@@ -373,34 +391,18 @@ function Header({ productPage = false }: { productPage?: boolean }) {
   };
 
   useEffect(() => {
-    if (!activeMenu && !menuOpen) return;
-    const closeOnScroll = (event: Event) => {
-      if (event.target === document) closeMenu();
-    };
+    if (!activeMenu) return;
+    const closeOnScroll = () => setActiveMenu(null);
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeMenu();
+      if (event.key === 'Escape') setActiveMenu(null);
     };
-    const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) closeMenu();
-    };
-    document.addEventListener('scroll', closeOnScroll, { capture: true, passive: true });
+    window.addEventListener('scroll', closeOnScroll, { passive: true });
     window.addEventListener('keydown', closeOnEscape);
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
     return () => {
-      document.removeEventListener('scroll', closeOnScroll, true);
+      window.removeEventListener('scroll', closeOnScroll);
       window.removeEventListener('keydown', closeOnEscape);
-      document.removeEventListener('pointerdown', closeOnOutsidePointer);
     };
-  }, [activeMenu, menuOpen]);
-
-  useEffect(() => {
-    if (activeMenu && window.matchMedia('(max-width: 1100px)').matches) {
-      headerRef.current?.querySelector<HTMLButtonElement>('.nav-mobile-back')?.focus();
-    } else if (!activeMenu && menuOpen && mobileMenuTriggerRef.current) {
-      mobileMenuTriggerRef.current.focus();
-      mobileMenuTriggerRef.current = null;
-    }
-  }, [activeMenu, menuOpen]);
+  }, [activeMenu]);
 
   const renderMenuButton = (menu: keyof typeof megaMenus, label: string) => (
     <button
@@ -411,10 +413,7 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') setActiveMenu(menu);
       }}
-      onClick={(event) => {
-        if (window.matchMedia('(max-width: 1100px)').matches) mobileMenuTriggerRef.current = event.currentTarget;
-        setActiveMenu((current) => current === menu && event.detail === 0 ? null : menu);
-      }}
+      onClick={(event) => setActiveMenu((current) => current === menu && event.detail === 0 ? null : menu)}
     >
       {label}<span className="nav-chevron" aria-hidden="true" />
     </button>
@@ -468,18 +467,10 @@ function Header({ productPage = false }: { productPage?: boolean }) {
 
   return (
     <header
-      ref={headerRef}
       className="site-header"
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget;
-        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) closeMenu();
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse') {
-          window.setTimeout(() => {
-            if (!headerRef.current?.matches(':hover')) closeMenu();
-          }, 120);
-        }
+        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setActiveMenu(null);
       }}
     >
       <a href="/" className="wordmark" aria-label="Orvexa home">
@@ -489,13 +480,13 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       <button
         className="mobile-menu-button"
         type="button"
-        aria-label={menuOpen || activeMenu ? 'Close navigation menu' : 'Open navigation menu'}
-        aria-expanded={menuOpen || Boolean(activeMenu)}
-        onClick={() => menuOpen || activeMenu ? closeMenu() : setMenuOpen(true)}
+        aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((open) => !open)}
       >
-        <Icon name={menuOpen || activeMenu ? 'x' : 'menu'} />
+        <Icon name={menuOpen ? 'x' : 'menu'} />
       </button>
-      <nav className={`main-nav${menuOpen ? ' nav-open' : ''}${activeMenu ? ' nav-submenu-open' : ''}`} aria-label="Main navigation">
+      <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
         <div className="nav-links">
           <a href={`${prefix}how-it-works`} onClick={closeMenu}>How it works</a>
           {renderMenuButton('product', 'Product')}
@@ -524,9 +515,6 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       >
         {activeMenu && (
           <div className="nav-mega-inner">
-            <button className="nav-mobile-back" type="button" onClick={() => setActiveMenu(null)}>
-              <Icon name="arrow" size={14} /> Back to navigation
-            </button>
             <section className="nav-mega-intro">
               <span className="nav-mega-kicker">{megaMenus[activeMenu].label}</span>
               <h2>{megaMenus[activeMenu].title}</h2>
@@ -543,7 +531,7 @@ function Header({ productPage = false }: { productPage?: boolean }) {
                 </a>
               ))}
             </nav>
-            <button className="nav-mega-close" type="button" onClick={closeMenu} aria-label="Close menu">
+            <button className="nav-mega-close" type="button" onClick={() => setActiveMenu(null)} aria-label="Close menu">
               <Icon name="x" size={16} />
             </button>
           </div>
@@ -600,7 +588,7 @@ function DashboardPreview() {
 }
 
 function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
   const [state, setState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [successEmail, setSuccessEmail] = useState('');
@@ -1356,7 +1344,7 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
 function Footer({ productPage = false }: { productPage?: boolean }) {
   const wordmarkRef = useRef<HTMLDivElement>(null);
   const wordmarkProgressRef = useRef<HTMLSpanElement>(null);
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
     const section = wordmarkRef.current;
@@ -1414,6 +1402,7 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
   }, [enabled]);
 
   const wordmark = 'Orvexa';
+
   return (
     <footer className="site-footer">
       <div className="footer-intro" data-reveal>
@@ -1466,7 +1455,7 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
 
 function ResearchPage() {
   useReveal();
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
   const email = new URLSearchParams(window.location.search).get('email')?.slice(0, 200) ?? '';
   const [surveyOpen, setSurveyOpen] = useState(false);
   const surveyCardRef = useRef<HTMLDivElement>(null);
@@ -1923,7 +1912,7 @@ const sceneCaptions = [
 function InvoiceScene() {
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
     if (paused || !enabled) return;
@@ -2014,7 +2003,7 @@ const workflowTabs = [
 function WorkflowTabs() {
   const [active, setActive] = useState(0);
   const [manual, setManual] = useState(false);
-  const enabled = motionEnabled;
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
     if (manual || !enabled) return;
@@ -3026,11 +3015,13 @@ const isPortalPage = window.location.pathname.replace(/\/+$/, '') === '/portal';
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>
-    <>
-      <CursorDotField />
-      <App />
-      {!isPortalPage && <DeferredVercelMonitoring />}
-    </>
+    <MotionProvider>
+      <>
+        <CursorDotField />
+        <App />
+        {!isPortalPage && <DeferredVercelMonitoring />}
+      </>
+    </MotionProvider>
   </React.StrictMode>
 );
 

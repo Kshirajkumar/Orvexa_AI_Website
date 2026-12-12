@@ -282,7 +282,7 @@
 .client-portal[data-theme="dark"] .portal-chat-note { border-color: rgba(166, 180, 211, .16); }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="enabled"]) .client-portal *, html:not([data-motion="enabled"]) .client-portal *::before, html:not([data-motion="enabled"]) .client-portal *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .client-portal *, .client-portal *::before, .client-portal *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
 @media (max-width: 850px) {
