@@ -8,7 +8,6 @@ import './styles.css';
 const Analytics = lazy(() => import('@vercel/analytics/react').then((module) => ({ default: module.Analytics })));
 const SpeedInsights = lazy(() => import('@vercel/speed-insights/react').then((module) => ({ default: module.SpeedInsights })));
 const ClientPortalPage = lazy(() => import('./portal/ClientPortalPage').then((module) => ({ default: module.ClientPortalPage })));
-const PortalMiniApp = lazy(() => import('./portal/PortalMiniApp').then((module) => ({ default: module.PortalMiniApp })));
 
 type IconName =
   | 'arrow'
@@ -1605,10 +1604,15 @@ function GetAppPage() {
           </div>
           <div className="get-app-visual" data-reveal>
             <div className="get-app-window">
-              <div className="get-app-window-bar"><span><i /><i /><i /></span><strong>Orvexa · Client portal demo</strong><span className="concept-label">LIVE DEMO</span></div>
-              <Suspense fallback={<div className="portal-demo-loading" role="status">Opening the interactive demo…</div>}>
-                <PortalMiniApp />
-              </Suspense>
+              <div className="get-app-window-bar"><span><i /><i /><i /></span><strong>Orvexa · Interactive demo</strong><span className="concept-label">LIVE DEMO</span></div>
+              <iframe
+                className="get-app-demo-frame"
+                src={DEMO_URL}
+                title="Orvexa interactive demo"
+                loading="lazy"
+                allow="clipboard-write"
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
             </div>
             <p className="get-app-visual-caption">
               <Icon name="shield" size={14} /> Interactive demo · sample data only
