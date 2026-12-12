@@ -1553,7 +1553,7 @@ function DemoLaunchLink() {
       <span className="demo-launch-icon"><Icon name="spark" size={18} /></span>
       <span className="demo-launch-copy">
         <span className="demo-launch-status"><i aria-hidden="true" /> LIVE INTERACTIVE DEMO</span>
-        <strong>Explore with sample data</strong>
+        <strong>Open the live Orvexa demo</strong>
         <small>35 fictional clients · no account required</small>
       </span>
       <Icon name="arrow" size={17} />
@@ -1575,6 +1575,7 @@ function GetAppPage() {
             <span className="eyebrow"><span className="status-dot-live" /> BUILT FOR ACCOUNTING PRACTICES</span>
             <h1>One workspace for<br /><em>the work behind the numbers.</em></h1>
         <p>Orvexa is being designed to bring document collection, AI-assisted preparation and review into a connected practice workflow. While the installable app is in development, explore the demo below with fictional data.</p>
+            <DemoLaunchLink />
             <div className="get-app-action">
               <button className="get-app-button" type="button" onClick={() => setShowComingSoonMessage(true)}>
                 <span className="get-app-button-icon"><Icon name="download" size={18} /></span>
@@ -1583,7 +1584,6 @@ function GetAppPage() {
               </button>
               <span className="coming-soon-badge"><i /> COMING SOON</span>
             </div>
-            <DemoLaunchLink />
             {showComingSoonMessage && (
               <div className="get-app-message" role="status" aria-live="polite">
                 <span><Icon name="spark" size={17} /></span>
