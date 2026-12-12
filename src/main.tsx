@@ -2149,8 +2149,9 @@ function MarketingHome() {
         <section className="ledger-hero" aria-labelledby="home-title">
           <div className="ledger-wrap hero-layout">
             <div className="hero-copy hero-copy-ledger">
+              <div className="hero-brand-lockup"><BrandGlyph size={28} /><span>Orvexa</span></div>
               <p className="eyebrow"><span className="status-dot-live" /> EARLY ACCESS <i /> WAITLIST OPEN</p>
-              <h1 id="home-title"><span className="hero-typed-line">Meet Orvexa.</span><br /><span className="hero-highlight hero-typed-line hero-typed-line-late">It handles the work. You handle what matters.</span></h1>
+              <h1 id="home-title"><span className="hero-typed-line">It handles the work.</span><br /><span className="hero-highlight hero-typed-line hero-typed-line-late">You handle what matters.</span></h1>
               <p className="hero-lede">Intelligent automation for the work that takes time—so you can focus on the decisions that take expertise.</p>
               <div className="hero-actions-ledger">
                 <a className="btn btn-primary btn-lg" href="/waitlist">Join the waitlist <span className="arrow">→</span></a>
