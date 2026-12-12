@@ -2139,6 +2139,23 @@ const scopeItems = [
   ['Accounting and books', 'A longer-term roadmap—not a claim about today']
 ];
 
+function TypewriterHeading({ text, startIndex = 0 }: { text: string; startIndex?: number }) {
+  return (
+    <>
+      {Array.from(text).map((character, index) => (
+        <span
+          aria-hidden="true"
+          className={character === ' ' ? 'hero-type-char hero-type-space' : 'hero-type-char'}
+          key={`${character}-${index}`}
+          style={{ '--char-index': startIndex + index } as React.CSSProperties}
+        >
+          {character}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function MarketingHome() {
   useReveal();
 
@@ -2151,7 +2168,15 @@ function MarketingHome() {
             <div className="hero-copy hero-copy-ledger">
               <div className="hero-brand-lockup"><BrandGlyph size={28} /><span>Orvexa</span></div>
               <p className="eyebrow"><span className="status-dot-live" /> EARLY ACCESS <i /> WAITLIST OPEN</p>
-              <h1 id="home-title"><span className="hero-typed-line">It handles the work.</span><br /><span className="hero-highlight hero-typed-line hero-typed-line-late">You handle what matters.</span></h1>
+              <h1 id="home-title" aria-label="It handles the work. You handle what matters.">
+                <span className="hero-typed-line">
+                  <TypewriterHeading text="It handles the work." />
+                </span>
+                <br />
+                <span className="hero-highlight hero-typed-line hero-typed-line-late">
+                  <TypewriterHeading text="You handle what matters." startIndex={21} />
+                </span>
+              </h1>
               <p className="hero-lede">Intelligent automation for the work that takes time—so you can focus on the decisions that take expertise.</p>
               <div className="hero-actions-ledger">
                 <a className="btn btn-primary btn-lg" href="/waitlist">Join the waitlist <span className="arrow">→</span></a>
