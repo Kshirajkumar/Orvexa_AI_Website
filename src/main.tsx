@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { apiFetch } from './lib/apiFetch';
@@ -81,20 +81,74 @@ function BrandGlyph({ size = 31 }: { size?: number }) {
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 30 30" fill="none">
       <rect width="30" height="30" rx="8" fill="var(--accent)" />
       <path d="M7.5 9.5h15M7.5 14h10M7.5 18.5h5.5" stroke="var(--accent-ink)" strokeWidth="2" strokeLinecap="round" opacity=".72" />
-      <path d="m15 19 3.1 3.1 6-7" stroke="var(--accent-ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="brand-glyph-check" d="m15 19 3.1 3.1 6-7" pathLength={1} strokeDasharray="1" strokeDashoffset="1" stroke="var(--accent-ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
+type MotionMode = 'system' | 'enabled' | 'reduced';
+
+const MotionContext = createContext<{
+  enabled: boolean;
+  mode: MotionMode;
+  systemReduced: boolean;
+  setMode: React.Dispatch<React.SetStateAction<MotionMode>>;
+} | null>(null);
+
+function MotionProvider({ children }: { children: React.ReactNode }) {
+  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [mode, setMode] = useState<MotionMode>(() => {
+    try {
+      const saved = localStorage.getItem('orvexa_motion_preference');
+      if (saved === 'enabled' || saved === 'reduced') return saved;
+    } catch {
+      // Keep the system preference when browser storage is unavailable.
+    }
+    return 'system';
+  });
+  const enabled = mode === 'enabled' || (mode === 'system' && !systemReduced);
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event: MediaQueryListEvent) => setSystemReduced(event.matches);
+    preference.addEventListener('change', onChange);
+    return () => preference.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (mode === 'system') localStorage.removeItem('orvexa_motion_preference');
+      else localStorage.setItem('orvexa_motion_preference', mode);
+    } catch {
+      // The selected motion mode still applies for this page view.
+    }
+  }, [mode]);
+
+  useLayoutEffect(() => {
+    if (mode === 'system') delete document.documentElement.dataset.motion;
+    else document.documentElement.dataset.motion = mode;
+  }, [mode]);
+
+  return <MotionContext.Provider value={{ enabled, mode, systemReduced, setMode }}>{children}</MotionContext.Provider>;
+}
+
+function useMotionPreference() {
+  const preference = useContext(MotionContext);
+  if (!preference) throw new Error('MotionProvider is required.');
+  return preference;
+}
+
 function useReveal() {
+  const { enabled } = useMotionPreference();
+
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
-    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (motionPreference.matches || !('IntersectionObserver' in window)) {
+    if (!enabled || !('IntersectionObserver' in window)) {
       elements.forEach((element) => element.classList.add('is-visible'));
       return;
     }
 
+    elements.forEach((element) => element.classList.remove('is-visible'));
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -106,11 +160,12 @@ function useReveal() {
     );
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, []);
+  }, [enabled]);
 }
 
 function CursorDotField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
     const canUsePointerEffect = window.matchMedia('(pointer: fine)').matches;
@@ -120,7 +175,6 @@ function CursorDotField() {
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
 
-    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const spacing = 30;
     const reach = 176;
     let width = 0;
@@ -131,13 +185,12 @@ function CursorDotField() {
     let cursorX = targetX;
     let cursorY = targetY;
     let lastMoveAt = 0;
-    let reducedMotion = motionPreference.matches;
     let dotColor = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#71819a';
 
     const draw = (time: number) => {
       frame = 0;
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-      const cursorOpacity = reducedMotion ? 0 : Math.max(0, 1 - (time - lastMoveAt) / 950);
+      const cursorOpacity = enabled ? Math.max(0, 1 - (time - lastMoveAt) / 950) : 0;
       cursorX += (targetX - cursorX) * 0.22;
       cursorY += (targetY - cursorY) * 0.22;
 
@@ -154,9 +207,9 @@ function CursorDotField() {
           const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * cursorOpacity;
           const offset = influence * 9;
           const phase = time * 0.0007 + x * 0.019 + y * 0.013;
-          const pulse = reducedMotion ? 0.5 : 0.5 + Math.sin(phase) * 0.5;
-          const driftX = reducedMotion ? 0 : Math.sin(phase) * 2.2;
-          const driftY = reducedMotion ? 0 : Math.cos(phase * 0.8) * 2.2;
+          const pulse = enabled ? 0.5 + Math.sin(phase) * 0.5 : 0.5;
+          const driftX = enabled ? Math.sin(phase) * 2.2 : 0;
+          const driftY = enabled ? Math.cos(phase * 0.8) * 2.2 : 0;
           context!.globalAlpha = 0.08 + pulse * 0.32 + influence * 0.42;
           context!.beginPath();
           context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.7 + pulse * 0.9 + influence * 1.25, 0, Math.PI * 2);
@@ -187,7 +240,7 @@ function CursorDotField() {
         }
       }
 
-      if (!reducedMotion && !document.hidden) frame = requestAnimationFrame(draw);
+      if (enabled && !document.hidden) frame = requestAnimationFrame(draw);
     };
 
     const scheduleDraw = () => {
@@ -204,17 +257,13 @@ function CursorDotField() {
       scheduleDraw();
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (reducedMotion || event.pointerType !== 'mouse') return;
+      if (!enabled || event.pointerType !== 'mouse') return;
 
       const x = event.clientX;
       const y = event.clientY;
       targetX = x;
       targetY = y;
       lastMoveAt = performance.now();
-      scheduleDraw();
-    };
-    const onMotionPreferenceChange = (event: MediaQueryListEvent) => {
-      reducedMotion = event.matches;
       scheduleDraw();
     };
     const onVisibilityChange = () => {
@@ -227,7 +276,6 @@ function CursorDotField() {
 
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    motionPreference.addEventListener('change', onMotionPreferenceChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     resize();
@@ -235,12 +283,11 @@ function CursorDotField() {
     return () => {
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
-      motionPreference.removeEventListener('change', onMotionPreferenceChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       themeObserver.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [enabled]);
 
   return <canvas ref={canvasRef} className="cursor-dot-field" aria-hidden="true" />;
 }
@@ -327,11 +374,80 @@ function ThemeToggle() {
 
 function Header({ productPage = false }: { productPage?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<'product' | 'practice' | 'resources' | null>(null);
+  const { enabled } = useMotionPreference();
   const prefix = productPage ? '/#' : '#';
-  const closeMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const closeMenu = () => {
     setMenuOpen(false);
-    event.currentTarget.closest('details')?.removeAttribute('open');
+    setActiveMenu(null);
   };
+  const megaMenus = {
+    product: {
+      label: 'THE ORVEXA WORKSPACE',
+      title: 'Less admin. More room for the work.',
+      description: 'A clear view of client documents, review, and the next step in every workflow.',
+      cta: 'Explore the product',
+      ctaHref: '/product',
+      links: [
+        { title: 'How it works', description: 'See a reviewable workflow, step by step.', href: `${prefix}how-it-works` },
+        { title: 'Product features', description: 'What Orvexa is being designed to do.', href: '/product' },
+        { title: 'Get the app', description: 'Explore the interactive product demo.', href: '/get-app' }
+      ]
+    },
+    practice: {
+      label: 'MADE FOR PRACTICE',
+      title: 'Built around the work you already do.',
+      description: 'Bring document-heavy tasks into one calmer, more visible process.',
+      cta: 'Compare workflows',
+      ctaHref: '/workflow-comparison',
+      links: [
+        { title: 'Client documents', description: 'Collect and organise files by client and period.', href: `${prefix}how-it-works` },
+        { title: 'Review and approvals', description: 'Keep source documents close to every check.', href: '/product' },
+        { title: 'Workflow comparison', description: 'See the product direction alongside a manual process.', href: '/workflow-comparison' }
+      ]
+    },
+    resources: {
+      label: 'HELP & UPDATES',
+      title: 'A little more about Orvexa.',
+      description: 'Find product context, answers, and ways to follow along.',
+      cta: 'Join the waitlist',
+      ctaHref: '/waitlist',
+      links: [
+        { title: 'Security', description: 'How privacy and professional control shape the product.', href: `${prefix}security` },
+        { title: 'FAQs', description: 'Straight answers about the product and early access.', href: `${prefix}faq` },
+        { title: 'Research & updates', description: 'Help shape the product and follow its progress.', href: '/research' }
+      ]
+    }
+  };
+
+  useEffect(() => {
+    if (!activeMenu) return;
+    const closeOnScroll = () => setActiveMenu(null);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActiveMenu(null);
+    };
+    window.addEventListener('scroll', closeOnScroll, { passive: true });
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('scroll', closeOnScroll);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [activeMenu]);
+
+  const renderMenuButton = (menu: keyof typeof megaMenus, label: string) => (
+    <button
+      className={`nav-menu-trigger${activeMenu === menu ? ' is-active' : ''}`}
+      type="button"
+      aria-expanded={activeMenu === menu}
+      aria-controls="nav-mega-panel"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') setActiveMenu(menu);
+      }}
+      onClick={(event) => setActiveMenu((current) => current === menu && event.detail === 0 ? null : menu)}
+    >
+      {label}<span className="nav-chevron" aria-hidden="true" />
+    </button>
+  );
 
   useEffect(() => {
     const buttons = [...document.querySelectorAll<HTMLElement>(
@@ -339,14 +455,13 @@ function Header({ productPage = false }: { productPage?: boolean }) {
     )];
     if (!buttons.length) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     buttons.forEach((button) => button.classList.add('waitlist-magnetic'));
 
     const resetButtons = () => buttons.forEach((button) => {
       button.style.translate = '0 0';
     });
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || reducedMotion.matches) return;
+      if (event.pointerType !== 'mouse' || !enabled) return;
 
       buttons.forEach((button) => {
         const bounds = button.getBoundingClientRect();
@@ -364,30 +479,30 @@ function Header({ productPage = false }: { productPage?: boolean }) {
         button.style.translate = `${Math.max(-9, Math.min(9, offsetX * strength))}px ${Math.max(-7, Math.min(7, offsetY * strength))}px`;
       });
     };
-    const onMotionPreferenceChange = () => {
-      if (reducedMotion.matches) resetButtons();
-    };
     const onWindowPointerOut = (event: PointerEvent) => {
       if (!event.relatedTarget) resetButtons();
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerout', onWindowPointerOut);
-    reducedMotion.addEventListener('change', onMotionPreferenceChange);
-
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerout', onWindowPointerOut);
-      reducedMotion.removeEventListener('change', onMotionPreferenceChange);
       buttons.forEach((button) => {
         button.classList.remove('waitlist-magnetic');
         button.style.removeProperty('translate');
       });
     };
-  }, []);
+  }, [enabled]);
 
   return (
-    <header className="site-header">
+    <header
+      className="site-header"
+      onBlurCapture={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setActiveMenu(null);
+      }}
+    >
       <a href="/" className="wordmark" aria-label="Orvexa home">
         <BrandGlyph />
         <span>Orvexa</span>
@@ -404,21 +519,9 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
         <div className="nav-links">
           <a href={`${prefix}how-it-works`} onClick={closeMenu}>How it works</a>
-          <a href={`${prefix}features`} onClick={closeMenu}>Features</a>
-          <a href="/product" onClick={closeMenu}>Product</a>
-          <details className="nav-more">
-            <summary>Explore <span className="nav-chevron" aria-hidden="true" /></summary>
-            <div className="nav-more-menu">
-              <span className="nav-more-label">MORE FROM ORVEXA</span>
-              <a href={`${prefix}security`} onClick={closeMenu}>Security</a>
-              <a href={`${prefix}status`} onClick={closeMenu}>Product status</a>
-              <a href={`${prefix}faq`} onClick={closeMenu}>FAQs</a>
-              <a href="/workflow-comparison" onClick={closeMenu}>Compare workflows</a>
-              <a href="/get-app" onClick={closeMenu}>Get the app</a>
-              <a href="/research" onClick={closeMenu}>Research</a>
-              <a href="/portal" onClick={closeMenu}>Client portal</a>
-            </div>
-          </details>
+          {renderMenuButton('product', 'Product')}
+          {renderMenuButton('practice', 'For practices')}
+          {renderMenuButton('resources', 'Resources')}
         </div>
         <div className="nav-actions">
           <ThemeToggle />
@@ -427,6 +530,43 @@ function Header({ productPage = false }: { productPage?: boolean }) {
           </a>
         </div>
       </nav>
+      <div
+        className="nav-mega-panel"
+        id="nav-mega-panel"
+        role="region"
+        aria-label={activeMenu ? `${megaMenus[activeMenu].label} menu` : 'Navigation menu'}
+        hidden={!activeMenu}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') {
+            const nextTarget = event.relatedTarget;
+            if (!(nextTarget instanceof Node) || !event.currentTarget.parentElement?.contains(nextTarget)) setActiveMenu(null);
+          }
+        }}
+      >
+        {activeMenu && (
+          <div className="nav-mega-inner">
+            <section className="nav-mega-intro">
+              <span className="nav-mega-kicker">{megaMenus[activeMenu].label}</span>
+              <h2>{megaMenus[activeMenu].title}</h2>
+              <p>{megaMenus[activeMenu].description}</p>
+              <a className="nav-mega-cta" href={megaMenus[activeMenu].ctaHref} onClick={closeMenu}>
+                {megaMenus[activeMenu].cta}<Icon name="arrow" size={16} />
+              </a>
+            </section>
+            <nav className="nav-mega-links" aria-label={`${megaMenus[activeMenu].label} links`}>
+              {megaMenus[activeMenu].links.map((link) => (
+                <a href={link.href} onClick={closeMenu} key={link.title}>
+                  <span><strong>{link.title}</strong><small>{link.description}</small></span>
+                  <Icon name="arrow" size={16} />
+                </a>
+              ))}
+            </nav>
+            <button className="nav-mega-close" type="button" onClick={() => setActiveMenu(null)} aria-label="Close menu">
+              <Icon name="x" size={16} />
+            </button>
+          </div>
+        )}
+      </div>
       <HeaderScrollProgress />
     </header>
   );
@@ -478,6 +618,7 @@ function DashboardPreview() {
 }
 
 function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
+  const { enabled } = useMotionPreference();
   const [state, setState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [successEmail, setSuccessEmail] = useState('');
@@ -519,7 +660,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
     if (!form) return;
 
     const errorSummary = errorSummaryRef.current;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = !enabled;
     if (errorSummary) {
       errorSummary.focus({ preventScroll: true });
       const summaryTop = errorSummary.getBoundingClientRect().top;
@@ -542,7 +683,7 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
         { duration: 260, easing: 'ease-in-out' }
       );
     });
-  }, [validationAttempt]);
+  }, [enabled, validationAttempt]);
 
   function dismissResearchPrompt() {
     if (researchRedirectTimer.current !== null) {
@@ -1232,30 +1373,41 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
 
 function Footer({ productPage = false }: { productPage?: boolean }) {
   const wordmarkRef = useRef<HTMLDivElement>(null);
+  const wordmarkProgressRef = useRef<HTMLSpanElement>(null);
+  const { enabled, mode, systemReduced, setMode } = useMotionPreference();
 
   useEffect(() => {
     const section = wordmarkRef.current;
     if (!section) return;
     const letters = Array.from(section.querySelectorAll<HTMLElement>('.footer-wordmark-letter'));
     const brand = section.querySelector<HTMLElement>('.footer-wordmark-brand');
-    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const checkmark = section.querySelector<SVGPathElement>('.brand-glyph-check');
+    const progressTrack = wordmarkProgressRef.current;
     const letterStep = 0.11;
     let frame = 0;
 
     const setLetterProgress = (element: HTMLElement, progress: number) => {
       element.style.setProperty('--wordmark-opacity', String(progress));
-      element.style.setProperty('--wordmark-offset', `${(1 - progress) * 0.42}em`);
+      element.style.setProperty('--wordmark-offset', `${(1 - progress) * 0.64}em`);
     };
     const updateProgress = () => {
       frame = 0;
-      const start = window.innerHeight * 0.98;
-      const end = window.innerHeight * 0.56;
-      const scrollProgress = motionPreference.matches
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const startScroll = window.scrollY + section.getBoundingClientRect().top - window.innerHeight * 0.82;
+      const scrollProgress = !enabled
         ? 1
-        : Math.max(0, Math.min(1, (start - section.getBoundingClientRect().top) / (start - end)));
+        : maxScroll <= startScroll
+          ? Number(window.scrollY >= maxScroll)
+          : Math.max(0, Math.min(1, (window.scrollY - startScroll) / (maxScroll - startScroll)));
       const letterTravel = 1 - letterStep * (letters.length - 1);
+      if (progressTrack) progressTrack.style.transform = `scaleX(${scrollProgress})`;
 
-      if (brand) setLetterProgress(brand, Math.min(1, scrollProgress / letterTravel));
+      if (brand) {
+        const progress = Math.min(1, scrollProgress / letterTravel);
+        setLetterProgress(brand, progress);
+        brand.style.setProperty('--mark-progress', String(progress));
+        checkmark?.setAttribute('stroke-dashoffset', String(1 - progress));
+      }
       letters.forEach((letter, index) => {
         const progress = (scrollProgress - letterStep * index) / letterTravel;
         setLetterProgress(letter, Math.max(0, Math.min(1, progress)));
@@ -1269,19 +1421,20 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
     resizeObserver.observe(document.body);
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate);
-    motionPreference.addEventListener('change', scheduleUpdate);
     updateProgress();
 
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
-      motionPreference.removeEventListener('change', scheduleUpdate);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [enabled]);
 
   const wordmark = 'Orvexa';
+  const motionLabel = mode === 'system'
+    ? systemReduced ? 'Enable motion' : 'Reduce motion'
+    : 'Use system setting';
 
   return (
     <footer className="site-footer">
@@ -1317,14 +1470,35 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
             return <span className="footer-wordmark-letter" key={`${letter}-${index}`}>{letter}</span>;
           })}</span>
         </div>
+        {enabled && (
+          <div className="footer-wordmark-scroll-guide">
+            <span>Scroll to draw</span>
+            <span className="footer-wordmark-scroll-track" aria-hidden="true"><span ref={wordmarkProgressRef} /></span>
+            <span>Scroll up to rewind</span>
+          </div>
+        )}
       </div>
-      <div className="footer-bottom"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a><span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span></div>
+      <div className="footer-bottom">
+        <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a>
+        <button
+          className="footer-motion-toggle"
+          type="button"
+          aria-pressed={enabled}
+          aria-label={motionLabel}
+          onClick={() => setMode(mode === 'system' ? systemReduced ? 'enabled' : 'reduced' : 'system')}
+        >
+          <span className={`footer-motion-indicator${enabled ? ' is-active' : ''}`} aria-hidden="true" />
+          {motionLabel}
+        </button>
+        <span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span>
+      </div>
     </footer>
   );
 }
 
 function ResearchPage() {
   useReveal();
+  const { enabled } = useMotionPreference();
   const email = new URLSearchParams(window.location.search).get('email')?.slice(0, 200) ?? '';
   const [surveyOpen, setSurveyOpen] = useState(false);
   const surveyCardRef = useRef<HTMLDivElement>(null);
@@ -1334,10 +1508,10 @@ function ResearchPage() {
     if (!surveyOpen) return;
     const card = surveyCardRef.current;
     if (!card) return;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = !enabled;
     card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     card.querySelector<HTMLElement>('#research-survey-title')?.focus({ preventScroll: true });
-  }, [surveyOpen]);
+  }, [enabled, surveyOpen]);
 
   function closeSurvey() {
     setSurveyOpen(false);
@@ -1367,7 +1541,7 @@ function ResearchPage() {
               aria-controls="research-survey-card"
               onClick={() => {
                 if (surveyOpen) {
-                  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                  const reduceMotion = !enabled;
                   surveyCardRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
                 } else {
                   setSurveyOpen(true);
@@ -1598,12 +1772,11 @@ function GetAppPage() {
             <a href="/" className="back-link"><Icon name="arrow" size={15} /> Back to overview</a>
             <span className="eyebrow"><span className="status-dot-live" /> BUILT FOR ACCOUNTING PRACTICES</span>
             <h1>One workspace for<br /><em>the work behind the numbers.</em></h1>
-        <p>Orvexa is being designed to bring document collection, AI-assisted preparation and review into a connected practice workflow. While the installable app is in development, explore the demo below with fictional data.</p>
-            <DemoLaunchLink />
+            <p>Orvexa is being designed to bring document collection, AI-assisted preparation and review into a connected practice workflow. While the installable app is in development, explore the interactive demo alongside this overview with fictional data.</p>
             <div className="get-app-action">
               <button className="get-app-button" type="button" onClick={() => setShowComingSoonMessage(true)}>
                 <span className="get-app-button-icon"><Icon name="download" size={18} /></span>
-        <span>Get the Orvexa app</span>
+                <span>Get the Orvexa app</span>
                 <Icon name="arrow" size={17} />
               </button>
               <span className="coming-soon-badge"><i /> COMING SOON</span>
@@ -1617,22 +1790,25 @@ function GetAppPage() {
             )}
             <p className="get-app-note"><Icon name="info" size={15} /> No download is available yet. We’ll announce availability when the app is ready.</p>
           </div>
-          <div className="get-app-visual" data-reveal>
-            <div className="get-app-window">
-              <div className="get-app-window-bar"><span><i /><i /><i /></span><strong>Orvexa · Interactive demo</strong><span className="concept-label">LIVE DEMO</span></div>
-              <iframe
-                className="get-app-demo-frame"
-                src={DEMO_URL}
-                title="Orvexa interactive demo"
-                loading="lazy"
-                allow="clipboard-write"
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
+          <section className="get-app-demo-section" aria-label="Interactive Orvexa demo">
+            <div className="get-app-visual" data-reveal>
+              <div className="get-app-window" title="Drag the bottom-right corner to resize; scroll inside the frame to explore">
+                <div className="get-app-window-bar"><span><i /><i /><i /></span><strong>Orvexa · Interactive demo</strong><span className="concept-label">LIVE DEMO</span></div>
+                <iframe
+                  className="get-app-demo-frame"
+                  src={DEMO_URL}
+                  title="Orvexa interactive demo"
+                  loading="lazy"
+                  allow="clipboard-write"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+              <div className="get-app-visual-caption">
+                <span><Icon name="shield" size={14} /> Fictional data · drag corner to resize · scroll inside</span>
+                <DemoLaunchLink />
+              </div>
             </div>
-            <p className="get-app-visual-caption">
-              <Icon name="shield" size={14} /> Interactive demo · sample data only
-            </p>
-          </div>
+          </section>
         </section>
         <section className="get-app-next ledger-section ledger-section-tint">
           <div className="ledger-wrap get-app-next-inner">
@@ -1779,23 +1955,15 @@ const sceneCaptions = [
 function InvoiceScene() {
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => setReducedMotion(media.matches);
-    onChange();
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
-    if (paused || reducedMotion) return;
+    if (paused || !enabled) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') setStep((current) => (current + 1) % sceneCaptions.length);
     }, 2300);
     return () => window.clearInterval(timer);
-  }, [paused, reducedMotion]);
+  }, [enabled, paused]);
 
   const sceneStatus = step === 0
     ? 'Received'
@@ -1878,12 +2046,13 @@ const workflowTabs = [
 function WorkflowTabs() {
   const [active, setActive] = useState(0);
   const [manual, setManual] = useState(false);
+  const { enabled } = useMotionPreference();
 
   useEffect(() => {
-    if (manual || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (manual || !enabled) return;
     const timer = window.setInterval(() => setActive((current) => (current + 1) % workflowTabs.length), 6500);
     return () => window.clearInterval(timer);
-  }, [manual]);
+  }, [enabled, manual]);
 
   function selectStep(index: number) {
     setManual(true);
@@ -2024,7 +2193,7 @@ function MarketingHome() {
           <div className="ledger-wrap hero-layout">
             <div className="hero-copy hero-copy-ledger">
               <p className="eyebrow"><span className="status-dot-live" /> EARLY ACCESS <i /> WAITLIST OPEN</p>
-              <h1 id="home-title">Meet Orvexa.<br /><span className="hero-highlight">It handles the work. You handle what matters.</span></h1>
+              <h1 id="home-title"><span className="hero-typed-line">Meet Orvexa.</span><br /><span className="hero-highlight hero-typed-line hero-typed-line-late">It handles the work. You handle what matters.</span></h1>
               <p className="hero-lede">Intelligent automation for the work that takes time—so you can focus on the decisions that take expertise.</p>
               <div className="hero-actions-ledger">
                 <a className="btn btn-primary btn-lg" href="/waitlist">Join the waitlist <span className="arrow">→</span></a>
@@ -2886,12 +3055,17 @@ function DeferredVercelMonitoring() {
 
 const isPortalPage = window.location.pathname.replace(/\/+$/, '') === '/portal';
 
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!);
+root.render(
   <React.StrictMode>
-    <>
-      <CursorDotField />
-      <App />
-      {!isPortalPage && <DeferredVercelMonitoring />}
-    </>
+    <MotionProvider>
+      <>
+        <CursorDotField />
+        <App />
+        {!isPortalPage && <DeferredVercelMonitoring />}
+      </>
+    </MotionProvider>
   </React.StrictMode>
 );
+
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
