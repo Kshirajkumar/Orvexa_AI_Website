@@ -86,11 +86,21 @@ function BrandGlyph({ size = 31 }: { size?: number }) {
   );
 }
 
-const MotionContext = createContext<boolean | null>(null);
+const MotionContext = createContext<{ enabled: boolean; toggleEnabled: () => void } | null>(null);
 
 function MotionProvider({ children }: { children: React.ReactNode }) {
   const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const enabled = !systemReduced;
+  const [override, setOverride] = useState<boolean | null>(() => {
+    try {
+      const saved = localStorage.getItem('taxflow_website_motion');
+      if (saved === 'on') return true;
+      if (saved === 'off') return false;
+    } catch {
+      // Fall back to the system preference when browser storage is unavailable.
+    }
+    return null;
+  });
+  const enabled = override ?? !systemReduced;
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -99,13 +109,29 @@ function MotionProvider({ children }: { children: React.ReactNode }) {
     return () => preference.removeEventListener('change', onChange);
   }, []);
 
-  return <MotionContext.Provider value={enabled}>{children}</MotionContext.Provider>;
+  useEffect(() => {
+    document.documentElement.dataset.motion = enabled ? 'enabled' : 'disabled';
+  }, [enabled]);
+
+  const toggleEnabled = () => {
+    setOverride((current) => {
+      const next = !(current ?? enabled);
+      try {
+        localStorage.setItem('taxflow_website_motion', next ? 'on' : 'off');
+      } catch {
+        // The current preference still applies for this page view.
+      }
+      return next;
+    });
+  };
+
+  return <MotionContext.Provider value={{ enabled, toggleEnabled }}>{children}</MotionContext.Provider>;
 }
 
 function useMotionPreference() {
-  const enabled = useContext(MotionContext);
-  if (enabled === null) throw new Error('MotionProvider is required.');
-  return { enabled };
+  const motion = useContext(MotionContext);
+  if (motion === null) throw new Error('MotionProvider is required.');
+  return motion;
 }
 
 function useReveal() {
@@ -145,8 +171,8 @@ function CursorDotField() {
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
 
-    const spacing = 30;
-    const reach = 176;
+    const spacing = 24;
+    const reach = 210;
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -160,7 +186,7 @@ function CursorDotField() {
     const draw = (time: number) => {
       frame = 0;
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-      const cursorOpacity = enabled ? Math.max(0, 1 - (time - lastMoveAt) / 950) : 0;
+      const cursorOpacity = enabled ? Math.max(0, 1 - (time - lastMoveAt) / 1800) : 0;
       cursorX += (targetX - cursorX) * 0.22;
       cursorY += (targetY - cursorY) * 0.22;
 
@@ -175,14 +201,14 @@ function CursorDotField() {
           const dy = cursorY - y;
           const distance = Math.hypot(dx, dy);
           const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * cursorOpacity;
-          const offset = influence * 9;
+          const offset = influence * 13;
           const phase = time * 0.0007 + x * 0.019 + y * 0.013;
           const pulse = enabled ? 0.5 + Math.sin(phase) * 0.5 : 0.5;
           const driftX = enabled ? Math.sin(phase) * 2.2 : 0;
           const driftY = enabled ? Math.cos(phase * 0.8) * 2.2 : 0;
-          context!.globalAlpha = 0.08 + pulse * 0.32 + influence * 0.42;
+          context!.globalAlpha = 0.12 + pulse * 0.26 + influence * 0.48;
           context!.beginPath();
-          context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.7 + pulse * 0.9 + influence * 1.25, 0, Math.PI * 2);
+          context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.65 + pulse * 0.75 + influence * 1.45, 0, Math.PI * 2);
           context!.fill();
 
           if (influence > 0 && x + spacing < width) {
@@ -342,6 +368,26 @@ function ThemeToggle() {
   );
 }
 
+function MotionToggle() {
+  const { enabled, toggleEnabled } = useMotionPreference();
+  return (
+    <button
+      className="motion-toggle"
+      type="button"
+      onClick={toggleEnabled}
+      aria-pressed={enabled}
+      aria-label={`${enabled ? 'Disable' : 'Enable'} website animations`}
+      title={`${enabled ? 'Turn off' : 'Turn on'} website animations`}
+    >
+      <span className="motion-toggle-track">
+        <span className="motion-toggle-thumb">
+          <Icon name="spark" size={10} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
 function Header({ productPage = false }: { productPage?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<'product' | 'practice' | 'resources' | null>(null);
@@ -494,6 +540,7 @@ function Header({ productPage = false }: { productPage?: boolean }) {
           {renderMenuButton('resources', 'Resources')}
         </div>
         <div className="nav-actions">
+          <MotionToggle />
           <ThemeToggle />
           <a className="nav-cta" href="/waitlist" onClick={closeMenu}>
             Join the waitlist <span className="arrow" aria-hidden="true">→</span>
@@ -2166,7 +2213,7 @@ function MarketingHome() {
         <section className="ledger-hero" aria-labelledby="home-title">
           <div className="ledger-wrap hero-layout">
             <div className="hero-copy hero-copy-ledger">
-              <div className="hero-brand-lockup"><BrandGlyph size={28} /><span>Orvexa</span></div>
+              <div className="hero-brand-lockup"><BrandGlyph size={28} /><span>Meet Orvexa.</span></div>
               <p className="eyebrow"><span className="status-dot-live" /> EARLY ACCESS <i /> WAITLIST OPEN</p>
               <h1 id="home-title" aria-label="It handles the work. You handle what matters.">
                 <span className="hero-typed-line">

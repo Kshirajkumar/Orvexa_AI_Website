@@ -55,7 +55,7 @@
   animation: site-ambient-drift 34s ease-in-out infinite alternate;
 }
 #root > .site-header { position: sticky; top: 0; z-index: 20; }
-.cursor-dot-field { position: fixed; z-index: 0; inset: 0; pointer-events: none; }
+.cursor-dot-field { position: fixed; z-index: 8; inset: 0; pointer-events: none; }
 .client-portal-loading { min-height: 100vh; display: grid; place-items: center; color: var(--text-secondary); background: var(--paper); }
 :root { --cursor-dot-color: #536b8a; --ambient-glow-one: rgba(35, 71, 217, .075); --ambient-glow-two: rgba(79, 190, 203, .055); }
 html[data-theme="dark"] { --cursor-dot-color: #9ab0ff; --ambient-glow-one: rgba(102, 217, 232, .2); --ambient-glow-two: rgba(124, 152, 255, .18); }
@@ -517,6 +517,53 @@ html[data-theme="dark"] .theme-toggle { background: var(--surface-muted); border
 html[data-theme="dark"] .theme-toggle-thumb { transform: translateX(26px); background: var(--surface); }
 html[data-theme="dark"] .theme-icon-sun { color: var(--muted); }
 html[data-theme="dark"] .theme-icon-moon { color: var(--accent); }
+
+.motion-toggle {
+  width: 46px;
+  height: 36px;
+  display: grid;
+  flex: 0 0 46px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.motion-toggle-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--surface) 60%, transparent);
+  transition: background-color .25s ease, border-color .25s ease;
+}
+.motion-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--surface);
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), background-color .25s ease;
+}
+.motion-toggle[aria-pressed="true"] .motion-toggle-track {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-muted));
+}
+.motion-toggle[aria-pressed="true"] .motion-toggle-thumb {
+  transform: translateX(18px);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.motion-toggle:hover .motion-toggle-track { border-color: var(--accent); }
+.motion-toggle:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 3px; border-radius: 999px; }
 
 .auth-page { min-height: calc(100vh - 190px); display: grid; place-items: center; padding: 72px 20px; background: radial-gradient(ellipse at 50% 30%, rgba(224,235,223,.57), transparent 54%); }
 .auth-card { width: min(100%, 440px); padding: 31px; border: 1px solid #e5e9e1; border-radius: 12px; background: #fff; box-shadow: 0 20px 55px rgba(35,59,44,.07); }
@@ -1239,7 +1286,7 @@ html[data-theme="dark"] .reset-card { box-shadow: 0 26px 70px rgba(0, 0, 0, .28)
   .nav-more-menu { position: static; width: 100%; margin: 0 0 8px; border: 0; border-left: 1px solid var(--line-strong); border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
   .nav-more-label { padding-left: 12px; }
   .nav-more-menu a { min-height: 42px; padding-inline: 12px; }
-  .nav-actions { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding-top: 8px; }
+  .nav-actions { display: grid; grid-template-columns: 46px 60px minmax(0, 1fr); align-items: center; gap: 12px; padding-top: 8px; }
   .nav-actions .theme-toggle { margin: 0; }
   .nav-actions .nav-cta { width: 100%; margin: 0; }
   .hero-layout { grid-template-columns: minmax(0,1fr); gap: 38px; }
@@ -2523,25 +2570,26 @@ html[data-theme="dark"] .hero-facts li::before { border-color: var(--accent-seco
 
 /* Homepage matte finish and character-by-character hero reveal */
 #top {
-  background: #f7f8fc;
+  background: #080f1d;
 }
 
-#top > .ledger-hero,
-#top > .ledger-section,
-#top > .trust-band {
-  background: #f7f8fc;
+#top > section,
+#top > .trust-band,
+#top > .waitlist-section,
+#top > .ledger-hero {
+  background: #080f1d;
 }
 
 #top > .ledger-hero {
   background:
-    radial-gradient(ellipse at 50% 18%, rgba(72, 97, 209, .11), transparent 46%),
-    linear-gradient(180deg, #f8f9fd 0%, #f1f4fa 100%);
+    radial-gradient(ellipse at 50% 18%, rgba(62, 92, 184, .24), transparent 48%),
+    linear-gradient(180deg, #0b1426 0%, #080f1d 100%);
 }
 
 #top > .ledger-section.ledger-section-tint,
 #top > .trust-band {
-  border-color: #dde3ef;
-  background: #edf1f8;
+  border-color: #1b2942;
+  background: #080f1d;
 }
 
 #top > .ledger-hero::before {
@@ -2664,6 +2712,13 @@ html[data-theme="dark"] #top .faq-list {
   background: #0d1729;
 }
 
+#top ~ .closing-line,
+#top ~ .site-footer,
+#top ~ .footer-wordmark-section {
+  background: #080f1d;
+  border-color: #1b2942;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #top .hero-type-char {
     opacity: 1;
@@ -2671,4 +2726,56 @@ html[data-theme="dark"] #top .faq-list {
     filter: none;
     animation: none;
   }
+}
+
+/* Keep the landing page visually identical in both saved theme modes. */
+body:has(#top) .site-header {
+  background: rgba(8, 15, 29, .94);
+  border-bottom-color: #1b2942;
+  color: #e9eef8;
+}
+
+body:has(#top) .main-nav,
+body:has(#top) .nav-login,
+body:has(#top) .nav-text-button {
+  color: #98a6bf;
+}
+
+body:has(#top) #top,
+body:has(#top) #top ~ .closing-line,
+body:has(#top) #top ~ .site-footer {
+  --ink: #e9eef8;
+  --ink-2: #c7d2e8;
+  --muted: #98a6bf;
+  --text-primary: #e9eef8;
+  --text-secondary: #b4c0d7;
+  --text-muted: #98a6bf;
+  --line: #1b2942;
+  --line-strong: #344564;
+  --surface: #0d1729;
+  --surface-muted: #0a1324;
+  --accent: #7c98ff;
+  --accent-ink: #080f1d;
+  --accent-soft: #17264b;
+  color: #e9eef8;
+}
+
+html[data-motion="disabled"] *,
+html[data-motion="disabled"] *::before,
+html[data-motion="disabled"] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion="disabled"] [data-reveal] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+html[data-motion="disabled"] #top .hero-type-char {
+  opacity: 1;
+  transform: none;
+  filter: none;
 }
