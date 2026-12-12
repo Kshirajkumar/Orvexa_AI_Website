@@ -1,4 +1,4 @@
-import React, { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { apiFetch } from './lib/apiFetch';
@@ -86,60 +86,10 @@ function BrandGlyph({ size = 31 }: { size?: number }) {
   );
 }
 
-type MotionMode = 'system' | 'enabled' | 'reduced';
-
-const MotionContext = createContext<{
-  enabled: boolean;
-  mode: MotionMode;
-  systemReduced: boolean;
-  setMode: React.Dispatch<React.SetStateAction<MotionMode>>;
-} | null>(null);
-
-function MotionProvider({ children }: { children: React.ReactNode }) {
-  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [mode, setMode] = useState<MotionMode>(() => {
-    try {
-      const saved = localStorage.getItem('orvexa_motion_preference');
-      if (saved === 'enabled' || saved === 'reduced') return saved;
-    } catch {
-      // Keep the system preference when browser storage is unavailable.
-    }
-    return 'system';
-  });
-  const enabled = mode === 'enabled' || (mode === 'system' && !systemReduced);
-
-  useEffect(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (event: MediaQueryListEvent) => setSystemReduced(event.matches);
-    preference.addEventListener('change', onChange);
-    return () => preference.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
-    try {
-      if (mode === 'system') localStorage.removeItem('orvexa_motion_preference');
-      else localStorage.setItem('orvexa_motion_preference', mode);
-    } catch {
-      // The selected motion mode still applies for this page view.
-    }
-  }, [mode]);
-
-  useLayoutEffect(() => {
-    if (mode === 'system') delete document.documentElement.dataset.motion;
-    else document.documentElement.dataset.motion = mode;
-  }, [mode]);
-
-  return <MotionContext.Provider value={{ enabled, mode, systemReduced, setMode }}>{children}</MotionContext.Provider>;
-}
-
-function useMotionPreference() {
-  const preference = useContext(MotionContext);
-  if (!preference) throw new Error('MotionProvider is required.');
-  return preference;
-}
+const motionEnabled = true;
 
 function useReveal() {
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
 
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
@@ -165,7 +115,7 @@ function useReveal() {
 
 function CursorDotField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
 
   useEffect(() => {
     const canUsePointerEffect = window.matchMedia('(pointer: fine)').matches;
@@ -377,7 +327,7 @@ function Header({ productPage = false }: { productPage?: boolean }) {
   const [activeMenu, setActiveMenu] = useState<'product' | 'practice' | 'resources' | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
   const prefix = productPage ? '/#' : '#';
   const closeMenu = () => {
     setMenuOpen(false);
@@ -650,7 +600,7 @@ function DashboardPreview() {
 }
 
 function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
   const [state, setState] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [successEmail, setSuccessEmail] = useState('');
@@ -1406,7 +1356,7 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
 function Footer({ productPage = false }: { productPage?: boolean }) {
   const wordmarkRef = useRef<HTMLDivElement>(null);
   const wordmarkProgressRef = useRef<HTMLSpanElement>(null);
-  const { enabled, mode, systemReduced, setMode } = useMotionPreference();
+  const enabled = motionEnabled;
 
   useEffect(() => {
     const section = wordmarkRef.current;
@@ -1464,10 +1414,6 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
   }, [enabled]);
 
   const wordmark = 'Orvexa';
-  const motionLabel = mode === 'system'
-    ? systemReduced ? 'Enable motion' : 'Reduce motion'
-    : 'Use system setting';
-
   return (
     <footer className="site-footer">
       <div className="footer-intro" data-reveal>
@@ -1512,16 +1458,6 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
       </div>
       <div className="footer-bottom">
         <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a>
-        <button
-          className="footer-motion-toggle"
-          type="button"
-          aria-pressed={enabled}
-          aria-label={motionLabel}
-          onClick={() => setMode(mode === 'system' ? systemReduced ? 'enabled' : 'reduced' : 'system')}
-        >
-          <span className={`footer-motion-indicator${enabled ? ' is-active' : ''}`} aria-hidden="true" />
-          {motionLabel}
-        </button>
         <span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span>
       </div>
     </footer>
@@ -1530,7 +1466,7 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
 
 function ResearchPage() {
   useReveal();
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
   const email = new URLSearchParams(window.location.search).get('email')?.slice(0, 200) ?? '';
   const [surveyOpen, setSurveyOpen] = useState(false);
   const surveyCardRef = useRef<HTMLDivElement>(null);
@@ -1987,7 +1923,7 @@ const sceneCaptions = [
 function InvoiceScene() {
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
 
   useEffect(() => {
     if (paused || !enabled) return;
@@ -2078,7 +2014,7 @@ const workflowTabs = [
 function WorkflowTabs() {
   const [active, setActive] = useState(0);
   const [manual, setManual] = useState(false);
-  const { enabled } = useMotionPreference();
+  const enabled = motionEnabled;
 
   useEffect(() => {
     if (manual || !enabled) return;
@@ -3090,13 +3026,11 @@ const isPortalPage = window.location.pathname.replace(/\/+$/, '') === '/portal';
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>
-    <MotionProvider>
-      <>
-        <CursorDotField />
-        <App />
-        {!isPortalPage && <DeferredVercelMonitoring />}
-      </>
-    </MotionProvider>
+    <>
+      <CursorDotField />
+      <App />
+      {!isPortalPage && <DeferredVercelMonitoring />}
+    </>
   </React.StrictMode>
 );
 
