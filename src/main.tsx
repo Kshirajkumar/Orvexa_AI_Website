@@ -171,8 +171,7 @@ function CursorDotField() {
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
 
-    const spacing = 24;
-    const reach = 210;
+    const particleCount = 13;
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -195,45 +194,35 @@ function CursorDotField() {
       context!.fillStyle = dotColor;
       context!.strokeStyle = dotColor;
 
-      for (let y = spacing / 2; y < height; y += spacing) {
-        for (let x = spacing / 2; x < width; x += spacing) {
-          const dx = cursorX - x;
-          const dy = cursorY - y;
-          const distance = Math.hypot(dx, dy);
-          const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * cursorOpacity;
-          const offset = influence * 13;
-          const phase = time * 0.0007 + x * 0.019 + y * 0.013;
-          const pulse = enabled ? 0.5 + Math.sin(phase) * 0.5 : 0.5;
-          const driftX = enabled ? Math.sin(phase) * 2.2 : 0;
-          const driftY = enabled ? Math.cos(phase * 0.8) * 2.2 : 0;
-          context!.globalAlpha = 0.12 + pulse * 0.26 + influence * 0.48;
-          context!.beginPath();
-          context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.65 + pulse * 0.75 + influence * 1.45, 0, Math.PI * 2);
-          context!.fill();
+      for (let index = 0; index < particleCount; index++) {
+        const angle = (index / particleCount) * Math.PI * 2;
+        const orbit = 26 + (index % 5) * 12;
+        const drift = time * (0.00028 + (index % 3) * 0.00005);
+        const wobble = Math.sin(drift + index * 1.73) * 9;
+        const targetAngle = angle + drift * 0.18;
+        const x = cursorX + Math.cos(targetAngle) * (orbit + wobble);
+        const y = cursorY + Math.sin(targetAngle) * (orbit * 0.72 + wobble * 0.35);
+        const size = 1.8 + (index % 4) * 0.75;
+        context!.globalAlpha = cursorOpacity * (0.42 + (index % 3) * 0.16);
 
-          if (influence > 0 && x + spacing < width) {
-            const neighborDistance = Math.hypot(cursorX - (x + spacing), dy);
-            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * cursorOpacity;
-            if (neighborInfluence > 0) {
-              context!.globalAlpha = Math.min(influence, neighborInfluence) * 0.2;
-              context!.beginPath();
-              context!.moveTo(x, y);
-              context!.lineTo(x + spacing, y);
-              context!.stroke();
-            }
-          }
-          if (influence > 0 && y + spacing < height) {
-            const neighborDistance = Math.hypot(dx, cursorY - (y + spacing));
-            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * cursorOpacity;
-            if (neighborInfluence > 0) {
-              context!.globalAlpha = Math.min(influence, neighborInfluence) * 0.2;
-              context!.beginPath();
-              context!.moveTo(x, y);
-              context!.lineTo(x, y + spacing);
-              context!.stroke();
-            }
-          }
+        context!.beginPath();
+        if (index % 4 === 0) {
+          context!.arc(x, y, size, 0, Math.PI * 2);
+        } else if (index % 4 === 1) {
+          context!.rect(x - size, y - size, size * 2, size * 2);
+        } else if (index % 4 === 2) {
+          context!.moveTo(x, y - size * 1.35);
+          context!.lineTo(x + size, y + size);
+          context!.lineTo(x - size, y + size);
+          context!.closePath();
+        } else {
+          context!.moveTo(x - size, y);
+          context!.lineTo(x + size, y);
+          context!.moveTo(x, y - size);
+          context!.lineTo(x, y + size);
         }
+        if (index % 4 === 3) context!.stroke();
+        else context!.fill();
       }
 
       if (enabled && !document.hidden) frame = requestAnimationFrame(draw);
@@ -2213,15 +2202,19 @@ function MarketingHome() {
         <section className="ledger-hero" aria-labelledby="home-title">
           <div className="ledger-wrap hero-layout">
             <div className="hero-copy hero-copy-ledger">
-              <div className="hero-brand-lockup"><BrandGlyph size={28} /><span>Meet Orvexa.</span></div>
+              <div className="hero-brand-lockup" aria-hidden="true"><BrandGlyph size={28} /><span>Orvexa</span></div>
               <p className="eyebrow"><span className="status-dot-live" /> EARLY ACCESS <i /> WAITLIST OPEN</p>
-              <h1 id="home-title" aria-label="It handles the work. You handle what matters.">
+              <h1 id="home-title" aria-label="Meet Orvexa. It handles the work. You handle what matters.">
+                <span className="hero-meet-line">
+                  <TypewriterHeading text="Meet Orvexa." />
+                </span>
+                <br />
                 <span className="hero-typed-line">
-                  <TypewriterHeading text="It handles the work." />
+                  <TypewriterHeading text="It handles the work." startIndex={12} />
                 </span>
                 <br />
                 <span className="hero-highlight hero-typed-line hero-typed-line-late">
-                  <TypewriterHeading text="You handle what matters." startIndex={21} />
+                  <TypewriterHeading text="You handle what matters." startIndex={33} />
                 </span>
               </h1>
               <p className="hero-lede">Intelligent automation for the work that takes time—so you can focus on the decisions that take expertise.</p>
