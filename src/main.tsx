@@ -375,6 +375,8 @@ function ThemeToggle() {
 function Header({ productPage = false }: { productPage?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState<'product' | 'practice' | 'resources' | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const { enabled } = useMotionPreference();
   const prefix = productPage ? '/#' : '#';
   const closeMenu = () => {
@@ -421,18 +423,34 @@ function Header({ productPage = false }: { productPage?: boolean }) {
   };
 
   useEffect(() => {
-    if (!activeMenu) return;
-    const closeOnScroll = () => setActiveMenu(null);
+    if (!activeMenu && !menuOpen) return;
+    const closeOnScroll = (event: Event) => {
+      if (event.target === document) closeMenu();
+    };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActiveMenu(null);
+      if (event.key === 'Escape') closeMenu();
     };
-    window.addEventListener('scroll', closeOnScroll, { passive: true });
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) closeMenu();
+    };
+    document.addEventListener('scroll', closeOnScroll, { capture: true, passive: true });
     window.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
     return () => {
-      window.removeEventListener('scroll', closeOnScroll);
+      document.removeEventListener('scroll', closeOnScroll, true);
       window.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
     };
-  }, [activeMenu]);
+  }, [activeMenu, menuOpen]);
+
+  useEffect(() => {
+    if (activeMenu && window.matchMedia('(max-width: 1100px)').matches) {
+      headerRef.current?.querySelector<HTMLButtonElement>('.nav-mobile-back')?.focus();
+    } else if (!activeMenu && menuOpen && mobileMenuTriggerRef.current) {
+      mobileMenuTriggerRef.current.focus();
+      mobileMenuTriggerRef.current = null;
+    }
+  }, [activeMenu, menuOpen]);
 
   const renderMenuButton = (menu: keyof typeof megaMenus, label: string) => (
     <button
@@ -443,7 +461,10 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') setActiveMenu(menu);
       }}
-      onClick={(event) => setActiveMenu((current) => current === menu && event.detail === 0 ? null : menu)}
+      onClick={(event) => {
+        if (window.matchMedia('(max-width: 1100px)').matches) mobileMenuTriggerRef.current = event.currentTarget;
+        setActiveMenu((current) => current === menu && event.detail === 0 ? null : menu);
+      }}
     >
       {label}<span className="nav-chevron" aria-hidden="true" />
     </button>
@@ -497,10 +518,18 @@ function Header({ productPage = false }: { productPage?: boolean }) {
 
   return (
     <header
+      ref={headerRef}
       className="site-header"
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget;
-        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setActiveMenu(null);
+        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) closeMenu();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') {
+          window.setTimeout(() => {
+            if (!headerRef.current?.matches(':hover')) closeMenu();
+          }, 120);
+        }
       }}
     >
       <a href="/" className="wordmark" aria-label="Orvexa home">
@@ -510,13 +539,13 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       <button
         className="mobile-menu-button"
         type="button"
-        aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((open) => !open)}
+        aria-label={menuOpen || activeMenu ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-expanded={menuOpen || Boolean(activeMenu)}
+        onClick={() => menuOpen || activeMenu ? closeMenu() : setMenuOpen(true)}
       >
-        <Icon name={menuOpen ? 'x' : 'menu'} />
+        <Icon name={menuOpen || activeMenu ? 'x' : 'menu'} />
       </button>
-      <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
+      <nav className={`main-nav${menuOpen ? ' nav-open' : ''}${activeMenu ? ' nav-submenu-open' : ''}`} aria-label="Main navigation">
         <div className="nav-links">
           <a href={`${prefix}how-it-works`} onClick={closeMenu}>How it works</a>
           {renderMenuButton('product', 'Product')}
@@ -545,6 +574,9 @@ function Header({ productPage = false }: { productPage?: boolean }) {
       >
         {activeMenu && (
           <div className="nav-mega-inner">
+            <button className="nav-mobile-back" type="button" onClick={() => setActiveMenu(null)}>
+              <Icon name="arrow" size={14} /> Back to navigation
+            </button>
             <section className="nav-mega-intro">
               <span className="nav-mega-kicker">{megaMenus[activeMenu].label}</span>
               <h2>{megaMenus[activeMenu].title}</h2>
@@ -561,7 +593,7 @@ function Header({ productPage = false }: { productPage?: boolean }) {
                 </a>
               ))}
             </nav>
-            <button className="nav-mega-close" type="button" onClick={() => setActiveMenu(null)} aria-label="Close menu">
+            <button className="nav-mega-close" type="button" onClick={closeMenu} aria-label="Close menu">
               <Icon name="x" size={16} />
             </button>
           </div>
