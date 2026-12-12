@@ -1626,26 +1626,10 @@ html[data-theme="dark"] .main-nav > a:not(.nav-cta) { border-color: var(--line);
 .get-app-window-bar > span:first-child i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
 .get-app-window-bar strong { color: var(--muted); font: 500 10px var(--mono); }
 .concept-label { padding: 5px 7px; border: 1px dashed var(--line-strong); border-radius: 4px; color: var(--muted); font: 500 8px var(--mono); letter-spacing: .07em; }
-.get-app-window-body { display: grid; min-height: 350px; grid-template-columns: 58px 1fr; }
-.get-app-side { display: flex; align-items: center; flex-direction: column; gap: 16px; padding: 17px 8px; border-right: 1px solid var(--line); background: var(--surface-muted); }
-.get-app-mark { margin-bottom: 7px; }
-.get-app-side-item { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
-.get-app-side-item.is-active { color: var(--accent); background: var(--accent-soft); }
-.get-app-workspace { align-self: center; padding: clamp(20px, 3.5vw, 40px); }
-.get-app-workspace > .eyebrow { color: var(--accent); font-size: 9px; }
-.get-app-workspace h2 { margin: 11px 0 8px; color: var(--ink); font: 700 clamp(22px, 2.5vw, 30px)/1.14 var(--display); letter-spacing: -.04em; }
-.get-app-workspace > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
-.get-app-workflow { display: grid; gap: 9px; margin-top: 22px; }
-.get-app-workflow > div { display: grid; min-height: 59px; grid-template-columns: 35px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); animation: preview-rise .45s both; }
-.get-app-workflow > div:nth-child(2) { animation-delay: .12s; }
-.get-app-workflow > div:nth-child(3) { animation-delay: .24s; }
-.get-app-workflow-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--accent); background: var(--accent-soft); }
-.get-app-workflow > div > span:nth-child(2) { display: grid; gap: 4px; }
-.get-app-workflow strong { color: var(--ink); font-size: 10px; }
-.get-app-workflow small { color: var(--muted); font-size: 9px; line-height: 1.4; }
-.get-app-workflow > div > svg { color: var(--success); }
-.review-chip { padding: 5px 7px; border-radius: 5px; color: var(--accent); background: var(--accent-soft); font: 500 7px var(--mono); white-space: nowrap; }
 .get-app-visual-caption { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: var(--muted); font-size: 10px; }
+.get-app-visual-caption a { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.get-app-visual-caption a svg { transition: transform .2s ease; }
+.get-app-visual-caption a:hover svg { transform: translateX(3px); }
 .get-app-next { padding-block: 64px; }
 .get-app-next-inner { display: flex; align-items: center; justify-content: space-between; gap: 30px; }
 .get-app-next h2, .comparison-human-inner h2 { margin: 12px 0; color: var(--ink); font: 700 clamp(27px, 3.4vw, 40px)/1.1 var(--display); letter-spacing: -.045em; }
@@ -1699,19 +1683,16 @@ html[data-theme="dark"] .main-nav > a:not(.nav-cta) { border-color: var(--line);
 html[data-theme="dark"] .nav-get-app { color: var(--ink) !important; border-color: var(--line-strong); }
 html[data-theme="dark"] .nav-get-app:hover { color: var(--accent) !important; background: var(--surface) !important; }
 html[data-theme="dark"] .get-app-copy h1, html[data-theme="dark"] .comparison-page-hero h1,
-html[data-theme="dark"] .comparison-journey-content h2, html[data-theme="dark"] .comparison-human-inner h2,
-html[data-theme="dark"] .get-app-workspace h2 { color: var(--ink); }
+html[data-theme="dark"] .comparison-journey-content h2, html[data-theme="dark"] .comparison-human-inner h2 { color: var(--ink); }
 html[data-theme="dark"] .get-app-copy > p:not(.get-app-note), html[data-theme="dark"] .get-app-note,
 html[data-theme="dark"] .comparison-page-hero > div > p { color: var(--muted); }
 html[data-theme="dark"] .coming-soon-badge { border-color: #765e28; color: #f2cf75; background: #352c19; }
 html[data-theme="dark"] .coming-soon-badge i { background: #e4b649; }
 html[data-theme="dark"] .get-app-message, html[data-theme="dark"] .get-app-window,
 html[data-theme="dark"] .comparison-journey-card { border-color: var(--line); background: var(--surface); }
-html[data-theme="dark"] .get-app-message p strong, html[data-theme="dark"] .get-app-workflow strong,
-html[data-theme="dark"] .comparison-page-note strong, html[data-theme="dark"] .comparison-human-points strong { color: var(--ink); }
-html[data-theme="dark"] .get-app-window-bar, html[data-theme="dark"] .get-app-side,
-html[data-theme="dark"] .comparison-human-section { border-color: var(--line); background: var(--surface-muted); }
-html[data-theme="dark"] .get-app-workspace > p, html[data-theme="dark"] .get-app-workflow small,
+html[data-theme="dark"] .get-app-message p strong, html[data-theme="dark"] .comparison-page-note strong,
+html[data-theme="dark"] .comparison-human-points strong { color: var(--ink); }
+html[data-theme="dark"] .get-app-window-bar, html[data-theme="dark"] .comparison-human-section { border-color: var(--line); background: var(--surface-muted); }
 html[data-theme="dark"] .get-app-visual-caption, html[data-theme="dark"] .get-app-next p,
 html[data-theme="dark"] .comparison-journey-card p, html[data-theme="dark"] .comparison-page-legend,
 html[data-theme="dark"] .comparison-page-note p, html[data-theme="dark"] .comparison-human-points p { color: var(--muted); }
@@ -1735,17 +1716,10 @@ html[data-theme="dark"] .comparison-page-note { border-color: var(--line); backg
   .get-app-copy { gap: 15px; }
   .get-app-copy h1, .comparison-page-hero h1 { font-size: clamp(36px, 10vw, 48px); }
   .get-app-copy > p:not(.get-app-note) { font-size: 13px; }
-  .get-app-window-body { min-height: 0; grid-template-columns: 45px 1fr; }
   .demo-launch-link { min-height: 64px; grid-template-columns: 34px minmax(0, 1fr) 16px; gap: 10px; padding: 9px 10px; }
   .demo-launch-icon { width: 34px; height: 34px; }
   .demo-launch-copy strong { font-size: 11px; }
   .demo-launch-copy small { font-size: 9px; }
-  .get-app-side { gap: 12px; padding-inline: 5px; }
-  .get-app-side-item { width: 30px; height: 30px; }
-  .get-app-workspace { padding: 20px 14px; }
-  .get-app-workspace h2 { font-size: 24px; }
-  .get-app-workflow > div { grid-template-columns: 32px minmax(0,1fr); gap: 8px; }
-  .get-app-workflow > div > svg, .review-chip { display: none; }
   .get-app-next-inner { align-items: flex-start; flex-direction: column; }
   .get-app-next-actions { width: 100%; }
   .get-app-next-actions > a { flex: 1; }

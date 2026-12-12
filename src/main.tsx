@@ -8,6 +8,7 @@ import './styles.css';
 const Analytics = lazy(() => import('@vercel/analytics/react').then((module) => ({ default: module.Analytics })));
 const SpeedInsights = lazy(() => import('@vercel/speed-insights/react').then((module) => ({ default: module.SpeedInsights })));
 const ClientPortalPage = lazy(() => import('./portal/ClientPortalPage').then((module) => ({ default: module.ClientPortalPage })));
+const PortalMiniApp = lazy(() => import('./portal/PortalMiniApp').then((module) => ({ default: module.PortalMiniApp })));
 
 type IconName =
   | 'arrow'
@@ -137,7 +138,7 @@ function CursorDotField() {
     const draw = (time: number) => {
       frame = 0;
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-      const opacity = reducedMotion ? 0 : Math.max(0, 1 - (time - lastMoveAt) / 950);
+      const cursorOpacity = reducedMotion ? 0 : Math.max(0, 1 - (time - lastMoveAt) / 950);
       cursorX += (targetX - cursorX) * 0.22;
       cursorY += (targetY - cursorY) * 0.22;
 
@@ -151,16 +152,20 @@ function CursorDotField() {
           const dx = cursorX - x;
           const dy = cursorY - y;
           const distance = Math.hypot(dx, dy);
-          const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * opacity;
-          const offset = influence * 7;
-          context!.globalAlpha = 0.24 + influence * 0.42;
+          const influence = Math.pow(Math.max(0, 1 - distance / reach), 2) * cursorOpacity;
+          const offset = influence * 9;
+          const phase = time * 0.0007 + x * 0.019 + y * 0.013;
+          const pulse = reducedMotion ? 0.5 : 0.5 + Math.sin(phase) * 0.5;
+          const driftX = reducedMotion ? 0 : Math.sin(phase) * 1.2;
+          const driftY = reducedMotion ? 0 : Math.cos(phase * 0.8) * 1.2;
+          context!.globalAlpha = 0.16 + pulse * 0.16 + influence * 0.42;
           context!.beginPath();
-          context!.arc(x + (distance ? dx / distance * offset : 0), y + (distance ? dy / distance * offset : 0), 1.15 + influence * 1.25, 0, Math.PI * 2);
+          context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.9 + pulse * 0.5 + influence * 1.25, 0, Math.PI * 2);
           context!.fill();
 
           if (influence > 0 && x + spacing < width) {
             const neighborDistance = Math.hypot(cursorX - (x + spacing), dy);
-            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * opacity;
+            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * cursorOpacity;
             if (neighborInfluence > 0) {
               context!.globalAlpha = Math.min(influence, neighborInfluence) * 0.2;
               context!.beginPath();
@@ -171,7 +176,7 @@ function CursorDotField() {
           }
           if (influence > 0 && y + spacing < height) {
             const neighborDistance = Math.hypot(dx, cursorY - (y + spacing));
-            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * opacity;
+            const neighborInfluence = Math.pow(Math.max(0, 1 - neighborDistance / reach), 2) * cursorOpacity;
             if (neighborInfluence > 0) {
               context!.globalAlpha = Math.min(influence, neighborInfluence) * 0.2;
               context!.beginPath();
@@ -183,7 +188,7 @@ function CursorDotField() {
         }
       }
 
-      if (opacity > 0) frame = requestAnimationFrame(draw);
+      if (!reducedMotion && !document.hidden) frame = requestAnimationFrame(draw);
     };
 
     const scheduleDraw = () => {
@@ -213,6 +218,9 @@ function CursorDotField() {
       reducedMotion = event.matches;
       scheduleDraw();
     };
+    const onVisibilityChange = () => {
+      if (!document.hidden) scheduleDraw();
+    };
     const themeObserver = new MutationObserver(() => {
       dotColor = getComputedStyle(document.documentElement).getPropertyValue('--cursor-dot-color').trim() || '#71819a';
       scheduleDraw();
@@ -221,6 +229,7 @@ function CursorDotField() {
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     motionPreference.addEventListener('change', onMotionPreferenceChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     resize();
 
@@ -228,6 +237,7 @@ function CursorDotField() {
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
       motionPreference.removeEventListener('change', onMotionPreferenceChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       themeObserver.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
@@ -1595,28 +1605,14 @@ function GetAppPage() {
           </div>
           <div className="get-app-visual" data-reveal>
             <div className="get-app-window">
-        <div className="get-app-window-bar"><span><i /><i /><i /></span><strong>Orvexa · Practice workspace</strong><span className="concept-label">CONCEPT</span></div>
-              <div className="get-app-window-body">
-                <div className="get-app-side">
-                  <span className="get-app-mark"><BrandGlyph size={22} /></span>
-                  <span className="get-app-side-item is-active"><Icon name="stack" size={16} /></span>
-                  <span className="get-app-side-item"><Icon name="users" size={16} /></span>
-                  <span className="get-app-side-item"><Icon name="calendar" size={16} /></span>
-                  <span className="get-app-side-item"><Icon name="folder" size={16} /></span>
-                </div>
-                <div className="get-app-workspace">
-                  <span className="eyebrow">A CLEARER VIEW OF THE WORK</span>
-                  <h2>From incoming files<br />to informed review.</h2>
-                  <p>A concept illustration of the intended workflow—not a released app screen.</p>
-                  <div className="get-app-workflow">
-                    <div><span className="get-app-workflow-icon"><Icon name="folder" size={16} /></span><span><strong>Collect &amp; organise</strong><small>Keep documents with their client work</small></span><Icon name="check" size={16} /></div>
-                    <div><span className="get-app-workflow-icon"><Icon name="spark" size={16} /></span><span><strong>Prepare for review</strong><small>AI-assisted reading, where enabled</small></span><Icon name="arrow" size={16} /></div>
-                    <div><span className="get-app-workflow-icon"><Icon name="eye" size={16} /></span><span><strong>Keep the accountant in control</strong><small>Originals and review stay together</small></span><span className="review-chip">HUMAN REVIEW</span></div>
-                  </div>
-                </div>
-              </div>
+              <div className="get-app-window-bar"><span><i /><i /><i /></span><strong>Orvexa · Client portal demo</strong><span className="concept-label">LIVE DEMO</span></div>
+              <Suspense fallback={<div className="portal-demo-loading" role="status">Opening the interactive demo…</div>}>
+                <PortalMiniApp />
+              </Suspense>
             </div>
-            <p className="get-app-visual-caption"><Icon name="shield" size={14} /> Product concept only · no live client data</p>
+            <p className="get-app-visual-caption">
+              <Icon name="shield" size={14} /> Interactive demo · sample data only
+            </p>
           </div>
         </section>
         <section className="get-app-next ledger-section ledger-section-tint">
