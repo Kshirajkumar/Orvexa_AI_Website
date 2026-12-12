@@ -155,11 +155,11 @@ function CursorDotField() {
           const offset = influence * 9;
           const phase = time * 0.0007 + x * 0.019 + y * 0.013;
           const pulse = reducedMotion ? 0.5 : 0.5 + Math.sin(phase) * 0.5;
-          const driftX = reducedMotion ? 0 : Math.sin(phase) * 1.2;
-          const driftY = reducedMotion ? 0 : Math.cos(phase * 0.8) * 1.2;
-          context!.globalAlpha = 0.16 + pulse * 0.16 + influence * 0.42;
+          const driftX = reducedMotion ? 0 : Math.sin(phase) * 2.2;
+          const driftY = reducedMotion ? 0 : Math.cos(phase * 0.8) * 2.2;
+          context!.globalAlpha = 0.08 + pulse * 0.32 + influence * 0.42;
           context!.beginPath();
-          context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.9 + pulse * 0.5 + influence * 1.25, 0, Math.PI * 2);
+          context!.arc(x + driftX + (distance ? dx / distance * offset : 0), y + driftY + (distance ? dy / distance * offset : 0), 0.7 + pulse * 0.9 + influence * 1.25, 0, Math.PI * 2);
           context!.fill();
 
           if (influence > 0 && x + spacing < width) {
@@ -1285,16 +1285,31 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
 
   return (
     <footer className="site-footer">
-      <div className="footer-brand-block">
-        <a href="/" className="wordmark footer-brand" aria-label="Orvexa home">
-          <BrandGlyph size={28} /><span>Orvexa</span>
-        </a>
-        <p>Document collection, reading, and review for accounting practices.</p>
+      <div className="footer-intro" data-reveal>
+        <span className="eyebrow footer-kicker">FOR ACCOUNTING PRACTICES</span>
+        <h2>Make room for <em>what matters.</em></h2>
+        <p>Orvexa is being designed to bring document collection, reading, and review into one calmer practice workflow.</p>
+        <a className="footer-cta" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
       </div>
-      <div className="footer-group"><h3>Product</h3><a href={productPage ? '/#how-it-works' : '#how-it-works'}>How it works</a><a href={productPage ? '/#features' : '#features'}>Features</a><a href="/workflow-comparison">Compare workflows</a><a href="/product">Product details</a></div>
-      <div className="footer-group"><h3>Access</h3><a href="/get-app">Get the app</a><a href="/waitlist">Join the waitlist</a></div>
-      <div className="footer-group"><h3>Trust</h3><a href={productPage ? '/#security' : '#security'}>Security</a><a href={productPage ? '/#faq' : '#faq'}>FAQ</a><a href={productPage ? '/#status' : '#status'}>Product status</a></div>
-      <div className="footer-group"><h3>Legal</h3><a href="/privacy">Privacy notice</a><a href="/terms">Terms of use</a></div>
+      <nav className="footer-directory" aria-label="Footer navigation">
+        <div className="footer-group" data-reveal>
+          <h3>Product</h3>
+          <a href={productPage ? '/#how-it-works' : '#how-it-works'}>How it works</a>
+          <a href={productPage ? '/#features' : '#features'}>Features</a>
+          <a href="/workflow-comparison">Compare workflows</a>
+          <a href="/product">Product details</a>
+        </div>
+        <div className="footer-group" data-reveal>
+          <h3>Explore</h3>
+          <a href="/get-app">Get the app</a>
+          <a href="/waitlist">Join the waitlist</a>
+          <a href={productPage ? '/#security' : '#security'}>Security</a>
+          <a href={productPage ? '/#faq' : '#faq'}>FAQ</a>
+          <a href={productPage ? '/#status' : '#status'}>Product status</a>
+          <a href="/privacy">Privacy notice</a>
+          <a href="/terms">Terms of use</a>
+        </div>
+      </nav>
       <div className="footer-wordmark-section" ref={wordmarkRef}>
         <div className="footer-wordmark" role="img" aria-label="Orvexa">
           <span className="footer-wordmark-brand" aria-hidden="true"><BrandGlyph size={80} /></span>
@@ -1303,7 +1318,7 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
           })}</span>
         </div>
       </div>
-        <div className="footer-bottom"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a><span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span></div>
+      <div className="footer-bottom"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a><span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span></div>
     </footer>
   );
 }
