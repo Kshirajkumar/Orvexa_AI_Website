@@ -81,7 +81,7 @@ function BrandGlyph({ size = 31 }: { size?: number }) {
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 30 30" fill="none">
       <rect width="30" height="30" rx="8" fill="var(--accent)" />
       <path d="M7.5 9.5h15M7.5 14h10M7.5 18.5h5.5" stroke="var(--accent-ink)" strokeWidth="2" strokeLinecap="round" opacity=".72" />
-      <path className="brand-glyph-check" d="m15 19 3.1 3.1 6-7" pathLength={1} strokeDasharray="1" strokeDashoffset="1" stroke="var(--accent-ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="brand-glyph-check" d="m15 19 3.1 3.1 6-7" pathLength={1} strokeDasharray="1" stroke="var(--accent-ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -1381,7 +1381,6 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
     if (!section) return;
     const letters = Array.from(section.querySelectorAll<HTMLElement>('.footer-wordmark-letter'));
     const brand = section.querySelector<HTMLElement>('.footer-wordmark-brand');
-    const checkmark = section.querySelector<SVGPathElement>('.brand-glyph-check');
     const progressTrack = wordmarkProgressRef.current;
     const letterStep = 0.11;
     let frame = 0;
@@ -1406,6 +1405,7 @@ function Footer({ productPage = false }: { productPage?: boolean }) {
         const progress = Math.min(1, scrollProgress / letterTravel);
         setLetterProgress(brand, progress);
         brand.style.setProperty('--mark-progress', String(progress));
+        const checkmark = brand.querySelector<SVGPathElement>('.brand-glyph-check');
         checkmark?.setAttribute('stroke-dashoffset', String(1 - progress));
       }
       letters.forEach((letter, index) => {
