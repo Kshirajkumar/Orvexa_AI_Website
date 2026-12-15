@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { isSupabaseConfigured, loadSupabase } from '../lib/supabase';
 import { apiFetch } from '../lib/apiFetch';
+import { MotionToggle } from '../motion';
 import './client-portal.css';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -327,11 +328,13 @@ export function ClientPortalPage() {
   const pasteConfirmButton = useRef<HTMLButtonElement>(null);
   const typeCardConfirmButton = useRef<HTMLButtonElement>(null);
   const authFlowInProgress = useRef(false);
+  const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
 
   const handlePortalAccessRevoked = useCallback(async (message?: string, code?: string) => {
-    if (supabase) {
+    const client = await loadSupabase();
+    if (client) {
       try {
-        const { error: signOutError } = await supabase.auth.signOut();
+        const { error: signOutError } = await client.auth.signOut();
         if (signOutError) console.error('[Client Portal] Revocation sign-out failed:', signOutError.message);
       } catch (signOutError) {
         console.error('[Client Portal] Revocation sign-out failed:', signOutError);
@@ -441,22 +444,34 @@ export function ClientPortalPage() {
 
   useEffect(() => {
     document.title = 'Secure client portal — Orvexa';
-    if (!isSupabaseConfigured || !supabase) {
+    if (!isSupabaseConfigured) {
       setError('The client portal sign-in service is not configured. Please contact your practice.');
       setAuthReady(true);
       return undefined;
     }
 
     let disposed = false;
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!disposed) setSession(nextSession);
-    });
-    supabase.auth.getSession()
-      .then(({ data, error: sessionError }) => {
+    let unsubscribe = () => {};
+    loadSupabase()
+      .then((client) => {
         if (disposed) return;
-        if (sessionError) setError('Could not verify your sign-in. Please try again.');
-        setSession(data.session);
-        setAuthReady(true);
+        if (!client) {
+          setError('The client portal sign-in service is not configured. Please contact your practice.');
+          setAuthReady(true);
+          return;
+        }
+        setSupabase(client);
+        const { data: authListener } = client.auth.onAuthStateChange((_event, nextSession) => {
+          if (!disposed) setSession(nextSession);
+        });
+        unsubscribe = () => authListener.subscription.unsubscribe();
+        return client.auth.getSession()
+          .then(({ data, error: sessionError }) => {
+            if (disposed) return;
+            if (sessionError) setError('Could not verify your sign-in. Please try again.');
+            setSession(data.session);
+            setAuthReady(true);
+          });
       })
       .catch(() => {
         if (!disposed) {
@@ -466,7 +481,7 @@ export function ClientPortalPage() {
       });
     return () => {
       disposed = true;
-      authListener.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
@@ -643,7 +658,9 @@ export function ClientPortalPage() {
 
   async function authenticatePortal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase || authenticating) return;
+    const client = supabase ?? await loadSupabase();
+    if (client && !supabase) setSupabase(client);
+    if (!client || authenticating) return;
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
       setError('Enter the email address your practice has on file.');
@@ -679,7 +696,7 @@ export function ClientPortalPage() {
         return;
       }
 
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      const { data, error: signInError } = await client.auth.signInWithPassword({
         email: normalizedEmail,
         password,
       });
@@ -709,9 +726,9 @@ export function ClientPortalPage() {
       setNotice('');
       setError('');
     } catch (requestError) {
-      if (supabase && sessionEstablished) {
+      if (client && sessionEstablished) {
         try {
-          const { error: signOutError } = await supabase.auth.signOut();
+          const { error: signOutError } = await client.auth.signOut();
           if (signOutError) console.error('[Client Portal] Could not clear an unverified sign-in session:', signOutError.message);
         } catch (signOutError) {
           console.error('[Client Portal] Could not clear an unverified sign-in session:', signOutError);
@@ -841,8 +858,9 @@ export function ClientPortalPage() {
   }
 
   async function signOut() {
-    if (!supabase) return;
-    const { error: signOutError } = await supabase.auth.signOut();
+    const client = supabase ?? await loadSupabase();
+    if (!client) return;
+    const { error: signOutError } = await client.auth.signOut();
     if (signOutError) {
       setError('You could not be signed out. Close this browser if you are using a shared device.');
       return;
@@ -869,6 +887,7 @@ export function ClientPortalPage() {
         </a>
         <div className="portal-header-right">
           <span className="portal-secure-label"><PortalIcon name="lock" size={14} /> PRIVATE CLIENT PORTAL</span>
+          <MotionToggle className="portal-motion-toggle" />
           <button
             type="button"
             className="portal-theme-toggle"

@@ -27,6 +27,9 @@
 .portal-header { width: min(1216px, calc(100% - 64px)); height: 78px; flex: none; display: flex; align-items: center; justify-content: space-between; margin: 0 auto; border-bottom: 1px solid rgba(31, 54, 84, .1); }
 .portal-theme-toggle { padding: 7px 10px; border: 1px solid var(--portal-line); border-radius: 8px; color: var(--portal-muted); background: var(--portal-surface); font-size: 10px; cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
 .portal-theme-toggle:hover { border-color: var(--portal-blue); color: var(--portal-blue); }
+.portal-motion-toggle { --accent: var(--portal-blue); --line: var(--portal-line); --line-strong: var(--portal-line); --surface: var(--portal-surface); --surface-muted: var(--portal-surface); --ink: var(--portal-ink); --muted: var(--portal-muted); min-height: 36px; padding: 4px 10px; background: var(--portal-surface); }
+.portal-motion-toggle:hover { background: var(--portal-surface); border-color: var(--portal-blue); }
+.portal-motion-toggle .motion-switch-label { font-size: 10px; }
 .portal-wordmark { display: inline-flex; align-items: center; gap: 10px; color: var(--portal-ink); font-family: 'Bricolage Grotesque', sans-serif; font-size: 18px; font-weight: 750; letter-spacing: -.7px; }
 .portal-brand-glyph { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 9px; color: white; background: var(--portal-blue); font-size: 17px; letter-spacing: -1px; box-shadow: 0 5px 13px rgba(35, 71, 217, .22); }
 .portal-brand-glyph span { color: #a9baff; }

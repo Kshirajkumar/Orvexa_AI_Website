@@ -99,7 +99,7 @@ function socialPageHtml() {
             `  <link rel="canonical" href="${canonicalUrl}" />
   <meta name="robots" content="${page.indexable ? 'index, follow, max-image-preview:large' : 'noindex, nofollow'}" />
   <meta name="author" content="Orvexa" />
-  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale" content="en_IN" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Orvexa" />
   <meta property="og:title" content="${escapedTitle}" />
@@ -144,7 +144,12 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5174,
-      strictPort: true
+      strictPort: true,
+      // Windows/OneDrive: atomic-write temp folders (e.g. `.DESIGN.md.<pid>.tmpdir`)
+      // can be locked mid-write and crash the file watcher with EBUSY.
+      watch: {
+        ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/dist/**']
+      }
     }
   };
 });

@@ -1,12 +1,16 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isSupabaseConfigured, supabase } from './lib/supabase';
+import { isSupabaseConfigured, loadSupabase } from './lib/supabase';
 import { apiFetch } from './lib/apiFetch';
 import siteMetadata from '../site-pages.json';
 import './styles.css';
 import { BrandGlyph, Icon } from './ui';
 import { MotionProvider, useMotionPreference } from './motion';
 import { Home } from './home/Home';
+import { OxHeader } from './home/OxHeader';
+import { SiteFooter as Footer } from './SiteFooter';
+import { CursorCompanions } from './home/CursorCompanions';
+import { SkySurface } from './home/SkySurface';
 
 const Analytics = lazy(() => import('@vercel/analytics/react').then((module) => ({ default: module.Analytics })));
 const SpeedInsights = lazy(() => import('@vercel/speed-insights/react').then((module) => ({ default: module.SpeedInsights })));
@@ -37,306 +41,6 @@ function useReveal() {
   }, [enabled]);
 }
 
-function HeaderScrollProgress() {
-  const progressRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const progress = progressRef.current;
-    if (!progress) return;
-
-    let frame = 0;
-    const updateProgress = () => {
-      frame = 0;
-      const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const fraction = scrollableHeight > 0 ? window.scrollY / scrollableHeight : 0;
-      progress.style.transform = `scaleX(${Math.max(0, Math.min(1, fraction))})`;
-    };
-    const scheduleUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateProgress);
-    };
-    const resizeObserver = new ResizeObserver(scheduleUpdate);
-
-    resizeObserver.observe(document.body);
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
-    updateProgress();
-
-    return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  return (
-    <div className="header-scroll-progress" aria-hidden="true">
-      <span ref={progressRef} />
-    </div>
-  );
-}
-
-function useTheme() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('taxflow_website_theme');
-      if (saved === 'light' || saved === 'dark') return saved;
-    } catch {
-      // Fall back to the system preference when browser storage is unavailable.
-    }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem('taxflow_website_theme', theme);
-    } catch {
-      // The current theme still applies for this page view.
-    }
-  }, [theme]);
-
-  return { theme, toggleTheme: () => setTheme((current) => current === 'light' ? 'dark' : 'light') };
-}
-
-function ThemeToggle() {
-  const { theme, toggleTheme } = useTheme();
-  return (
-    <button
-      className="theme-toggle"
-      type="button"
-      onClick={toggleTheme}
-      aria-pressed={theme === 'dark'}
-      aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-      title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-    >
-      <span className="theme-icon theme-icon-sun"><Icon name="sun" size={15} /></span>
-      <span className="theme-icon theme-icon-moon"><Icon name="moon" size={14} /></span>
-      <span className="theme-toggle-thumb" />
-    </button>
-  );
-}
-
-function MotionToggle() {
-  const { enabled, toggleEnabled } = useMotionPreference();
-  return (
-    <button
-      className="motion-toggle"
-      type="button"
-      onClick={toggleEnabled}
-      aria-pressed={enabled}
-      aria-label={`${enabled ? 'Disable' : 'Enable'} website animations`}
-      title={`${enabled ? 'Turn off' : 'Turn on'} website animations`}
-    >
-      <span className="motion-toggle-track">
-        <span className="motion-toggle-thumb">
-          <Icon name="spark" size={10} />
-        </span>
-      </span>
-    </button>
-  );
-}
-
-function Header({ productPage = false }: { productPage?: boolean }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeMenu, setActiveMenu] = useState<'product' | 'practice' | 'resources' | null>(null);
-  const { enabled } = useMotionPreference();
-  const prefix = productPage ? '/#' : '#';
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setActiveMenu(null);
-  };
-  const megaMenus = {
-    product: {
-      label: 'THE ORVEXA WORKSPACE',
-      title: 'Less admin. More room for the work.',
-      description: 'A clear view of client documents, review, and the next step in every workflow.',
-      cta: 'Explore the product',
-      ctaHref: '/product',
-      links: [
-        { title: 'How it works', description: 'See a reviewable workflow, step by step.', href: `${prefix}how-it-works` },
-        { title: 'Product features', description: 'What Orvexa is being designed to do.', href: '/product' },
-        { title: 'Get the app', description: 'Explore the interactive product demo.', href: '/get-app' }
-      ]
-    },
-    practice: {
-      label: 'MADE FOR PRACTICE',
-      title: 'Built around the work you already do.',
-      description: 'Bring document-heavy tasks into one calmer, more visible process.',
-      cta: 'Compare workflows',
-      ctaHref: '/workflow-comparison',
-      links: [
-        { title: 'Client documents', description: 'Collect and organise files by client and period.', href: `${prefix}how-it-works` },
-        { title: 'Review and approvals', description: 'Keep source documents close to every check.', href: '/product' },
-        { title: 'Workflow comparison', description: 'See the product direction alongside a manual process.', href: '/workflow-comparison' }
-      ]
-    },
-    resources: {
-      label: 'HELP & UPDATES',
-      title: 'A little more about Orvexa.',
-      description: 'Find product context, answers, and ways to follow along.',
-      cta: 'Join the waitlist',
-      ctaHref: '/waitlist',
-      links: [
-        { title: 'Security', description: 'How privacy and professional control shape the product.', href: `${prefix}security` },
-        { title: 'FAQs', description: 'Straight answers about the product and early access.', href: `${prefix}faq` },
-        { title: 'Research & updates', description: 'Help shape the product and follow its progress.', href: '/research' }
-      ]
-    }
-  };
-
-  useEffect(() => {
-    if (!activeMenu) return;
-    const closeOnScroll = () => setActiveMenu(null);
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActiveMenu(null);
-    };
-    window.addEventListener('scroll', closeOnScroll, { passive: true });
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      window.removeEventListener('scroll', closeOnScroll);
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [activeMenu]);
-
-  const renderMenuButton = (menu: keyof typeof megaMenus, label: string) => (
-    <button
-      className={`nav-menu-trigger${activeMenu === menu ? ' is-active' : ''}`}
-      type="button"
-      aria-expanded={activeMenu === menu}
-      aria-controls="nav-mega-panel"
-      onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') setActiveMenu(menu);
-      }}
-      onClick={(event) => setActiveMenu((current) => current === menu && event.detail === 0 ? null : menu)}
-    >
-      {label}<span className="nav-chevron" aria-hidden="true" />
-    </button>
-  );
-
-  useEffect(() => {
-    const buttons = [...document.querySelectorAll<HTMLElement>(
-      'a[href="/waitlist"].button, a[href="/waitlist"].btn, a[href="/waitlist"].nav-cta'
-    )];
-    if (!buttons.length) return;
-
-    buttons.forEach((button) => button.classList.add('waitlist-magnetic'));
-
-    const resetButtons = () => buttons.forEach((button) => {
-      button.style.translate = '0 0';
-    });
-    const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !enabled) return;
-
-      buttons.forEach((button) => {
-        const bounds = button.getBoundingClientRect();
-        const offsetX = event.clientX - (bounds.left + bounds.width / 2);
-        const offsetY = event.clientY - (bounds.top + bounds.height / 2);
-        const distance = Math.hypot(offsetX, offsetY);
-        const radius = 132;
-
-        if (distance >= radius) {
-          button.style.translate = '0 0';
-          return;
-        }
-
-        const strength = (1 - distance / radius) * 0.12;
-        button.style.translate = `${Math.max(-9, Math.min(9, offsetX * strength))}px ${Math.max(-7, Math.min(7, offsetY * strength))}px`;
-      });
-    };
-    const onWindowPointerOut = (event: PointerEvent) => {
-      if (!event.relatedTarget) resetButtons();
-    };
-
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerout', onWindowPointerOut);
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerout', onWindowPointerOut);
-      buttons.forEach((button) => {
-        button.classList.remove('waitlist-magnetic');
-        button.style.removeProperty('translate');
-      });
-    };
-  }, [enabled]);
-
-  return (
-    <header
-      className="site-header"
-      onBlurCapture={(event) => {
-        const nextTarget = event.relatedTarget;
-        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setActiveMenu(null);
-      }}
-    >
-      <a href="/" className="wordmark" aria-label="Orvexa home">
-        <BrandGlyph />
-        <span>Orvexa</span>
-      </a>
-      <button
-        className="mobile-menu-button"
-        type="button"
-        aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((open) => !open)}
-      >
-        <Icon name={menuOpen ? 'x' : 'menu'} />
-      </button>
-      <nav className={`main-nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
-        <div className="nav-links">
-          <a href={`${prefix}how-it-works`} onClick={closeMenu}>How it works</a>
-          {renderMenuButton('product', 'Product')}
-          {renderMenuButton('practice', 'For practices')}
-          {renderMenuButton('resources', 'Resources')}
-        </div>
-        <div className="nav-actions">
-          <MotionToggle />
-          <ThemeToggle />
-          <a className="nav-cta" href="/waitlist" onClick={closeMenu}>
-            Join the waitlist <span className="arrow" aria-hidden="true">→</span>
-          </a>
-        </div>
-      </nav>
-      <div
-        className="nav-mega-panel"
-        id="nav-mega-panel"
-        role="region"
-        aria-label={activeMenu ? `${megaMenus[activeMenu].label} menu` : 'Navigation menu'}
-        hidden={!activeMenu}
-        onPointerLeave={(event) => {
-          if (event.pointerType === 'mouse') {
-            const nextTarget = event.relatedTarget;
-            if (!(nextTarget instanceof Node) || !event.currentTarget.parentElement?.contains(nextTarget)) setActiveMenu(null);
-          }
-        }}
-      >
-        {activeMenu && (
-          <div className="nav-mega-inner">
-            <section className="nav-mega-intro">
-              <span className="nav-mega-kicker">{megaMenus[activeMenu].label}</span>
-              <h2>{megaMenus[activeMenu].title}</h2>
-              <p>{megaMenus[activeMenu].description}</p>
-              <a className="nav-mega-cta" href={megaMenus[activeMenu].ctaHref} onClick={closeMenu}>
-                {megaMenus[activeMenu].cta}<Icon name="arrow" size={16} />
-              </a>
-            </section>
-            <nav className="nav-mega-links" aria-label={`${megaMenus[activeMenu].label} links`}>
-              {megaMenus[activeMenu].links.map((link) => (
-                <a href={link.href} onClick={closeMenu} key={link.title}>
-                  <span><strong>{link.title}</strong><small>{link.description}</small></span>
-                  <Icon name="arrow" size={16} />
-                </a>
-              ))}
-            </nav>
-            <button className="nav-mega-close" type="button" onClick={() => setActiveMenu(null)} aria-label="Close menu">
-              <Icon name="x" size={16} />
-            </button>
-          </div>
-        )}
-      </div>
-      <HeaderScrollProgress />
-    </header>
-  );
-}
 
 function DashboardPreview() {
   return (
@@ -706,7 +410,6 @@ function WaitlistForm({ initialEmail = '' }: { initialEmail?: string }) {
       <button className="button button-dark form-submit" type="submit" disabled={state === 'submitting'} aria-busy={state === 'submitting'}>
         {state === 'submitting' && <span className="form-spinner" aria-hidden="true" />}
         {state === 'submitting' ? 'Checking and joining…' : 'Join the waitlist'}
-        <span className="arrow" aria-hidden="true">→</span>
       </button>
       <p className="form-disclaimer">
         {isSupabaseConfigured
@@ -1132,120 +835,8 @@ function ResearchForm({ initialEmail = '' }: { initialEmail?: string }) {
           ? <button className="button button-dark" type="button" onClick={advance}>Continue <span aria-hidden="true">→</span></button>
           : <button className="button button-dark" type="submit" disabled={status === 'submitting'}>{status === 'submitting' ? 'Saving…' : 'Submit survey'} <span aria-hidden="true">→</span></button>}
       </div>
-      <p className="research-save-note">{supabase ? 'Responses are submitted securely for product research.' : 'Preview mode: responses stay in this browser and are not sent.'}</p>
+      <p className="research-save-note">{isSupabaseConfigured ? 'Responses are submitted securely for product research.' : 'Preview mode: responses stay in this browser and are not sent.'}</p>
     </form>
-  );
-}
-
-function Footer({ productPage = false }: { productPage?: boolean }) {
-  const wordmarkRef = useRef<HTMLDivElement>(null);
-  const wordmarkProgressRef = useRef<HTMLSpanElement>(null);
-  const { enabled } = useMotionPreference();
-
-  useEffect(() => {
-    const section = wordmarkRef.current;
-    if (!section) return;
-    const letters = Array.from(section.querySelectorAll<HTMLElement>('.footer-wordmark-letter'));
-    const brand = section.querySelector<HTMLElement>('.footer-wordmark-brand');
-    const progressTrack = wordmarkProgressRef.current;
-    const letterStep = 0.11;
-    let frame = 0;
-
-    const setLetterProgress = (element: HTMLElement, progress: number) => {
-      element.style.setProperty('--wordmark-opacity', String(progress));
-      element.style.setProperty('--wordmark-offset', `${(1 - progress) * 0.64}em`);
-    };
-    const updateProgress = () => {
-      frame = 0;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const startScroll = window.scrollY + section.getBoundingClientRect().top - window.innerHeight * 0.82;
-      const scrollProgress = !enabled
-        ? 1
-        : maxScroll <= startScroll
-          ? Number(window.scrollY >= maxScroll)
-          : Math.max(0, Math.min(1, (window.scrollY - startScroll) / (maxScroll - startScroll)));
-      const letterTravel = 1 - letterStep * (letters.length - 1);
-      if (progressTrack) progressTrack.style.transform = `scaleX(${scrollProgress})`;
-
-      if (brand) {
-        const progress = Math.min(1, scrollProgress / letterTravel);
-        setLetterProgress(brand, progress);
-        brand.style.setProperty('--mark-progress', String(progress));
-        const checkmark = brand.querySelector<SVGPathElement>('.brand-glyph-check');
-        checkmark?.setAttribute('stroke-dashoffset', String(1 - progress));
-      }
-      letters.forEach((letter, index) => {
-        const progress = (scrollProgress - letterStep * index) / letterTravel;
-        setLetterProgress(letter, Math.max(0, Math.min(1, progress)));
-      });
-    };
-    const scheduleUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateProgress);
-    };
-    const resizeObserver = new ResizeObserver(scheduleUpdate);
-
-    resizeObserver.observe(document.body);
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
-    updateProgress();
-
-    return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [enabled]);
-
-  const wordmark = 'Orvexa';
-
-  return (
-    <footer className="site-footer">
-      <div className="footer-intro" data-reveal>
-        <span className="eyebrow footer-kicker">FOR ACCOUNTING PRACTICES</span>
-        <h2>Make room for <em>what matters.</em></h2>
-        <p>Orvexa is being designed to bring document collection, reading, and review into one calmer practice workflow.</p>
-        <a className="footer-cta" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
-      </div>
-      <nav className="footer-directory" aria-label="Footer navigation">
-        <div className="footer-group" data-reveal>
-          <h3>Product</h3>
-          <a href={productPage ? '/#how-it-works' : '#how-it-works'}>How it works</a>
-          <a href={productPage ? '/#features' : '#features'}>Features</a>
-          <a href="/workflow-comparison">Compare workflows</a>
-          <a href="/product">Product details</a>
-        </div>
-        <div className="footer-group" data-reveal>
-          <h3>Explore</h3>
-          <a href="/get-app">Get the app</a>
-          <a href="/waitlist">Join the waitlist</a>
-          <a href={productPage ? '/#security' : '#security'}>Security</a>
-          <a href={productPage ? '/#faq' : '#faq'}>FAQ</a>
-          <a href={productPage ? '/#status' : '#status'}>Product status</a>
-          <a href="/privacy">Privacy notice</a>
-          <a href="/terms">Terms of use</a>
-        </div>
-      </nav>
-      <div className="footer-wordmark-section" ref={wordmarkRef}>
-        <div className="footer-wordmark" role="img" aria-label="Orvexa">
-          <span className="footer-wordmark-brand" aria-hidden="true"><BrandGlyph size={80} /></span>
-          <span className="footer-wordmark-name" aria-hidden="true">{[...wordmark].map((letter, index) => {
-            return <span className="footer-wordmark-letter" key={`${letter}-${index}`}>{letter}</span>;
-          })}</span>
-        </div>
-        {enabled && (
-          <div className="footer-wordmark-scroll-guide">
-            <span>Scroll to draw</span>
-            <span className="footer-wordmark-scroll-track" aria-hidden="true"><span ref={wordmarkProgressRef} /></span>
-            <span>Scroll up to rewind</span>
-          </div>
-        )}
-      </div>
-      <div className="footer-bottom">
-        <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/sitemap">All pages</a>
-        <span>© {new Date().getFullYear()} Orvexa</span><span>Names, files, and figures shown here are illustrative.</span>
-      </div>
-    </footer>
   );
 }
 
@@ -1273,7 +864,7 @@ function ResearchPage() {
 
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main className="research-page">
         <section className="research-standalone research-standalone-centered ledger-wrap">
           <div className="research-page-copy" data-reveal>
@@ -1330,7 +921,7 @@ function WaitlistPage() {
 
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main className="waitlist-page">
         <section className="waitlist-standalone ledger-wrap">
           <div className="waitlist-page-copy" data-reveal>
@@ -1397,7 +988,7 @@ function VerifyEmailPage() {
   const confirmed = status === 'confirmed';
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main className="not-found-page">
         <section className="not-found-card email-verification-card" data-reveal aria-live="polite">
           <span className="success-emblem" aria-hidden="true">
@@ -1429,7 +1020,7 @@ function NotFoundPage() {
   useReveal();
   return (
     <>
-      <Header />
+      <OxHeader />
       <main className="not-found-page">
         <section className="not-found-card" data-reveal>
           <span className="not-found-code">404 <i /></span>
@@ -1438,7 +1029,7 @@ function NotFoundPage() {
           <p>The link may be outdated, or the page may have moved. Let’s get you back to something useful.</p>
           <div className="not-found-actions">
             <a className="button button-dark" href="/">Back to home <Icon name="arrow" size={16} /></a>
-            <a className="btn btn-ghost" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
+            <a className="btn btn-ghost" href="/waitlist">Join the waitlist</a>
           </div>
         <div className="not-found-foot"><BrandGlyph size={23} /><span>Orvexa · Practice, with less busywork.</span></div>
         </section>
@@ -1455,7 +1046,7 @@ function SiteMapPage() {
 
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main className="site-directory">
         <section className="site-directory-hero">
           <div className="ledger-wrap" data-reveal>
@@ -1512,13 +1103,51 @@ function DemoLaunchLink() {
   );
 }
 
+/**
+ * The embedded demo iframe autofocuses its tour button when it loads. On small
+ * screens that focus pulls the host page down to the iframe, so visitors land
+ * mid-page and never see the hero. Until the visitor interacts (or a deep link
+ * is present) any involuntary scroll is reverted. Stops policing after 5s.
+ */
+function useEmbeddedDemoScrollGuard() {
+  useEffect(() => {
+    if (window.location.hash.length > 1) return undefined;
+    let interacted = false;
+    let settled = false;
+    let frame = 0;
+
+    const markInteracted = () => { interacted = true; };
+    const events: (keyof WindowEventMap)[] = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    events.forEach((name) => window.addEventListener(name, markInteracted, { passive: true, once: true }));
+
+    const onScroll = () => {
+      if (interacted || settled || window.scrollY === 0) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!interacted && !settled) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      });
+    };
+    const settle = window.setTimeout(() => { settled = true; }, 5000);
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      settled = true;
+      window.clearTimeout(settle);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      events.forEach((name) => window.removeEventListener(name, markInteracted));
+    };
+  }, []);
+}
+
 function GetAppPage() {
   const [showComingSoonMessage, setShowComingSoonMessage] = useState(false);
   useReveal();
+  useEmbeddedDemoScrollGuard();
 
   return (
     <>
-      <Header productPage />
+      <OxHeader prefix="/#" />
       <main className="get-app-page">
         <section className="get-app-hero ledger-wrap">
           <div className="get-app-copy" data-reveal>
@@ -1538,7 +1167,7 @@ function GetAppPage() {
               <div className="get-app-message" role="status" aria-live="polite">
                 <span><Icon name="spark" size={17} /></span>
                 <p><strong>The app isn’t ready to install yet.</strong><br />Join the waitlist and we’ll share an update when early access is available.</p>
-                <a href="/waitlist">Join the waitlist <Icon name="arrow" size={14} /></a>
+                <a href="/waitlist">Join the waitlist</a>
               </div>
             )}
             <p className="get-app-note"><Icon name="info" size={15} /> No download is available yet. We’ll announce availability when the app is ready.</p>
@@ -1568,7 +1197,7 @@ function GetAppPage() {
             <div><span className="eyebrow">UNTIL THEN</span><h2>See how the workflow<br /><em>is designed to fit together.</em></h2><p>Explore the current process comparison, or follow the product as it develops.</p></div>
             <div className="get-app-next-actions">
               <a className="button button-dark" href="/workflow-comparison">Compare workflows <Icon name="arrow" size={16} /></a>
-              <a className="btn btn-ghost" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
+              <a className="btn btn-ghost" href="/waitlist">Join the waitlist</a>
             </div>
           </div>
         </section>
@@ -1626,7 +1255,7 @@ function WorkflowComparisonPage() {
 
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main className="workflow-comparison-page">
         <section className="comparison-page-hero">
           <div className="ledger-wrap comparison-page-hero-inner" data-reveal>
@@ -1677,7 +1306,7 @@ function WorkflowComparisonPage() {
             </div>
             <div className="comparison-human-actions">
               <a className="button button-dark" href="/get-app">Get the app <Icon name="arrow" size={16} /></a>
-              <a className="btn btn-ghost" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
+              <a className="btn btn-ghost" href="/waitlist">Join the waitlist</a>
             </div>
           </div>
         </section>
@@ -1716,7 +1345,7 @@ export function LandingPage() {
 
   return (
     <>
-      <Header />
+      <OxHeader />
       <main>
         <section className="hero section-wrap">
           <div className="hero-copy">
@@ -1842,7 +1471,7 @@ export function LandingPage() {
             <span className="eyebrow">EARLY ACCESS</span>
             <h2>Let’s make tax work<br /><em>feel more human.</em></h2>
             <p>Join the waitlist to follow the product as it takes shape. We’ll share thoughtful updates—not a noisy inbox.</p>
-            <a className="button button-dark" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
+            <a className="button button-dark" href="/waitlist">Join the waitlist</a>
           </div>
         </section>
 
@@ -1914,7 +1543,7 @@ function ProductPage() {
   useReveal();
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main>
         <section className="product-hero">
           <div className="section-wrap product-hero-inner">
@@ -1979,10 +1608,6 @@ function ProductPage() {
           </div>
         </section>
 
-        <section className="product-cta section-wrap">
-        <div><span className="eyebrow">FOLLOW THE PRODUCT</span><h2>Want to see where<br /><em>Orvexa goes next?</em></h2><p>Join the early-access list and follow the work as it moves from demo toward a product.</p></div>
-          <a className="button button-dark" href="/waitlist">Join the waitlist <Icon name="arrow" size={16} /></a>
-        </section>
       </main>
       <Footer productPage />
     </>
@@ -2080,7 +1705,7 @@ function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
 
   return (
     <>
-      <Header productPage />
+      <OxHeader />
       <main className="legal-page">
         <section className="legal-hero">
           <div className="ledger-wrap">
@@ -2136,6 +1761,8 @@ function ResetPasswordPage() {
     let unsubscribe = () => {};
 
     const prepareRecovery = async () => {
+      const supabase = await loadSupabase();
+      if (!active) return;
       if (!supabase) {
         if (active) {
           setStatus('error');
@@ -2187,6 +1814,7 @@ function ResetPasswordPage() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const supabase = await loadSupabase();
     if (!supabase || status !== 'ready') return;
     if (password.length < 8) {
       setMessage('Use at least 8 characters for your new password.');
@@ -2360,23 +1988,31 @@ function App() {
   }, []);
 
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/portal') return (
-    <Suspense fallback={<main className="client-portal-loading" aria-live="polite"><span>Loading secure portal…</span></main>}>
-      <ClientPortalPage />
-    </Suspense>
-  );
-  if (path === '/reset-password') return <ResetPasswordPage />;
-  if (path === '/sitemap') return <SiteMapPage />;
-  if (path === '/waitlist') return <WaitlistPage />;
-  if (path === '/verify-email') return <VerifyEmailPage />;
-  if (path === '/research') return <ResearchPage />;
-  if (path === '/get-app') return <GetAppPage />;
-  if (path === '/workflow-comparison') return <WorkflowComparisonPage />;
-  if (path === '/privacy') return <LegalPage kind="privacy" />;
-  if (path === '/terms') return <LegalPage kind="terms" />;
-  if (path === '/product') return <ProductPage />;
-  if (path === '/') return <Home />;
-  return <NotFoundPage />;
+
+  // One backdrop for the whole site. '/' renders its own copy inside Home and
+  // '/portal' keeps its opaque signed-in shell, so both are left unwrapped.
+  const page = (() => {
+    if (path === '/portal') return (
+      <Suspense fallback={<main className="client-portal-loading" aria-live="polite"><span>Loading secure portal…</span></main>}>
+        <ClientPortalPage />
+      </Suspense>
+    );
+    if (path === '/reset-password') return <ResetPasswordPage />;
+    if (path === '/sitemap') return <SiteMapPage />;
+    if (path === '/waitlist') return <WaitlistPage />;
+    if (path === '/verify-email') return <VerifyEmailPage />;
+    if (path === '/research') return <ResearchPage />;
+    if (path === '/get-app') return <GetAppPage />;
+    if (path === '/workflow-comparison') return <WorkflowComparisonPage />;
+    if (path === '/privacy') return <LegalPage kind="privacy" />;
+    if (path === '/terms') return <LegalPage kind="terms" />;
+    if (path === '/product') return <ProductPage />;
+    if (path === '/') return <Home />;
+    return <NotFoundPage />;
+  })();
+
+  if (path === '/' || path === '/portal') return page;
+  return <SkySurface>{page}</SkySurface>;
 }
 
 function redactEmailPrefill<T extends { url: string }>(event: T): T {
@@ -2433,6 +2069,11 @@ root.render(
     <MotionProvider>
       <>
         <App />
+        {/* Universal: the cursor companions ride along on every page of the
+            site (landing, marketing pages, and the portal alike). The canvas
+            is pointer-transparent, hides over form fields, and stays off for
+            touch pointers and when animations are switched off. */}
+        <CursorCompanions />
         {!isPortalPage && <DeferredVercelMonitoring />}
       </>
     </MotionProvider>

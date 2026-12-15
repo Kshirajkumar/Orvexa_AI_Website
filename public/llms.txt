@@ -40,7 +40,7 @@ Orvexa is workflow-support software in development. It is not an autonomous acco
 
 ## Product and workflow
 
-- [Meet Orvexa. It handles the work. You handle what matters.](https://www.getorvexa.in): Orvexa provides intelligent automation for the work that takes time, so you can focus on the decisions that take expertise. Topics: Tax practice workflow, Document collection, Solo Chartered Accountants, Human review, India-first tax software.
+- [Meet Orvexa. It handles the GST, ITR and TDS work. You handle what matters.](https://www.getorvexa.in): Orvexa for Chartered Accountants in India: clients upload bills, notices and statements to your invite-only portal, and invoice details are lined up for your approval. In internal testing — no government filing. Topics: Tax practice workflow, Document collection, Solo Chartered Accountants, Human review, India-first tax software.
 - [Orvexa product details](https://www.getorvexa.in/product): See how Orvexa is designed to organize tax documents, assist data preparation, and keep review decisions with the accountant. Topics: Tax software features, Document organization, AI-assisted data capture, Accountant review, Product roadmap.
 - [Orvexa workflow comparison](https://www.getorvexa.in/workflow-comparison): Compare a common document-heavy accounting workflow with the connected workflow Orvexa is being designed to support. Topics: Accounting workflow, Tax document processing, Practice operations, Human oversight.
 - [Orvexa desktop app](https://www.getorvexa.in/get-app): Learn about the Orvexa desktop workspace for independent Chartered Accountants. The app is in development and not yet available to install. Topics: Tax software for desktop, Solo Chartered Accountants, Practice workspace, Early access.

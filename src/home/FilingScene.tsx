@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui';
 import { useMotionPreference } from '../motion';
 
+const monthLabel = new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+
 // loose: [x, y, z, rotateX, rotateY, rotateZ] in em / degrees
 const papers = [
-  { title: 'Bank statement', from: 'October 2026', amount: '₹3,18,240', loose: [-17, -10, -3, 18, 28, -16] },
+  { title: 'Bank statement', from: monthLabel, amount: '₹3,18,240', loose: [-17, -10, -3, 18, 28, -16] },
   { title: 'Purchase bill', from: 'Sample Paper Co', amount: '₹12,980', loose: [15, -13, -8, -14, -30, 14] },
   { title: 'Receipt', from: 'Sample Couriers', amount: '₹1,416', loose: [-14, 11, 4, -20, 22, 12] },
   { title: 'Notice', from: 'For review', amount: 'Ref. 0192', loose: [16, 10, -2, 16, -24, -12] },
@@ -16,29 +18,17 @@ const papers = [
 export function FilingScene() {
   const { enabled } = useMotionPreference();
   const [filed, setFiled] = useState(!enabled);
-  const [held, setHeld] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
+  // Files itself exactly once shortly after load, then stays still. The two
+  // buttons below are the only way to replay it — no endless auto-looping.
   useEffect(() => {
-    if (!enabled || held) return;
-    const timer = window.setTimeout(() => {
-      if (!document.hidden) setFiled((value) => !value);
-    }, filed ? 4600 : 2800);
+    if (!enabled) return;
+    const timer = window.setTimeout(() => { if (!document.hidden) setFiled(true); }, 1100);
     return () => window.clearTimeout(timer);
-  }, [enabled, held, filed]);
-
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || !enabled || !window.matchMedia('(pointer: fine)').matches) return;
-    const onMove = (event: PointerEvent) => {
-      stage.style.setProperty('--tilt-y', `${(event.clientX / window.innerWidth - 0.5) * 16}deg`);
-      stage.style.setProperty('--tilt-x', `${(0.5 - event.clientY / window.innerHeight) * 10}deg`);
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
   }, [enabled]);
 
-  const choose = (value: boolean) => { setHeld(true); setFiled(value); };
+  const choose = (value: boolean) => setFiled(value);
 
   return (
     <figure className={`ox-scene${filed ? ' is-filed' : ''}`}>
@@ -75,7 +65,7 @@ export function FilingScene() {
           <button type="button" aria-pressed={!filed} onClick={() => choose(false)}>As they arrive</button>
           <button type="button" aria-pressed={filed} onClick={() => choose(true)}>Filed and reviewed</button>
         </div>
-        <span>Illustration with fictional sample data</span>
+        <span className="ox-sample-tag">Sample data — illustration, fictional figures</span>
       </figcaption>
     </figure>
   );
