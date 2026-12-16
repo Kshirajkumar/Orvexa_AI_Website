@@ -266,9 +266,9 @@ export function Workflow() {
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         >
-          <div className="ox-wf-track" role="tablist" aria-label="Invoice journey, four steps">
-           <div className="ox-wf-track-inner">
-            <span className="ox-wf-track-line" aria-hidden="true">
+          <div className="ox-wf-track">
+           <div className="ox-wf-track-inner" role="tablist" aria-label="Invoice journey, four steps">
+            <span className="ox-wf-track-line" role="presentation" aria-hidden="true">
               <span
                 className="ox-wf-track-fill"
                 style={{ transform: `scaleX(${active / (steps.length - 1)})` }}

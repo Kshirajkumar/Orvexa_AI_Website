@@ -62,7 +62,7 @@ const FAQS: FaqItem[] = [
     searchText: 'Not yet in the demo — reviewed output stays linked to its source document for checking. Validated exports are on the roadmap; tell us on the waitlist form if Excel or Tally export is a must-have for you.'
   },
   {
-    question: 'Which computer does it run on? What about support?',
+    question: 'Which platforms and operating systems does Orvexa support?',
     category: 'Pricing and access',
     answer: 'The desktop app is built for Windows today; Mac support is not announced. Internal testing is supported over email in Indian Standard Time — there is no phone support yet.',
     searchText: 'The desktop app is built for Windows today; Mac support is not announced. Internal testing is supported over email in Indian Standard Time — there is no phone support yet.'
@@ -272,8 +272,8 @@ export function Faq() {
           <div className="ox-faq-help">
             <h3>Still deciding?</h3>
             <p>
-              Read the <a href="/privacy">privacy notice</a> before any real client documents,
-              or <a href="/waitlist">join the waitlist</a> — free, no card, no guaranteed beta place.
+              Read the <a href="/privacy">privacy notice</a> before uploading real client documents,
+              or <a href="/waitlist">join the waitlist</a>: it is free, requires no card, and spots are offered in small batches.
             </p>
           </div>
         </div>

@@ -44,7 +44,7 @@ function Hero() {
           </h1>
           <p className="ox-lede">Built for Chartered Accountants in India. Clients upload bills, notices and statements to your invite-only portal; Orvexa lines them up by client and month for your review. It does not file returns.</p>
           <div className="ox-actions">
-            <a className="ox-button" href={DEMO_URL} target="_blank" rel="noopener noreferrer">Try out demo</a>
+            <a className="ox-button" href={DEMO_URL} target="_blank" rel="noopener noreferrer">Try interactive demo</a>
             <a className="ox-button ox-quiet" href="/waitlist">Join the waitlist</a>
           </div>
           <p className="ox-fine">In internal testing with fictional data — not yet for real client documents. The demo is free, needs no account and uses 35 fictional clients. Pricing is not set yet; joining the waitlist costs nothing.</p>
@@ -109,7 +109,7 @@ export function Home() {
                 </article>
               ))}
             </div>
-            <p className="ox-planned-note"><strong>Planned — not built yet:</strong> {planned.join(' · ')}.</p>
+            <p className="ox-planned-note"><Icon name="info" size={18} /><span><strong>Planned — not built yet:</strong> {planned.join(' · ')}.</span></p>
           </div>
         </section>
 
@@ -143,7 +143,7 @@ export function Home() {
             <Heading>Give the busywork to Orvexa</Heading>
             <p>See the working demo first — fictional data, no account. Joining the waitlist is free and never asks for payment details.</p>
             <div className="ox-actions">
-              <a className="ox-button" href={DEMO_URL} target="_blank" rel="noopener noreferrer">Try out demo</a>
+              <a className="ox-button" href={DEMO_URL} target="_blank" rel="noopener noreferrer">Try interactive demo</a>
               <a className="ox-button ox-quiet" href="/waitlist">Join the waitlist</a>
             </div>
           </div>

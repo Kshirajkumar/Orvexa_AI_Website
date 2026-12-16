@@ -668,8 +668,9 @@ html[data-motion="disabled"] .ox-principle-scan { display: none; }
 .ox-features svg { color: var(--blue); }
 .ox-features h3 { margin: 26px 0 8px; font-size: 21px; }
 .ox-features p { margin: 0; font-size: 15px; }
-.ox-planned-note { margin: 28px 0 0; font-size: 15px; }
-.ox-planned-note strong { color: var(--ink); }
+.ox-planned-note { display: flex; align-items: flex-start; gap: 10px; margin: 28px 0 0; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--blue) 32%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--blue) 9%, var(--card)); font-size: 15px; line-height: 1.6; }
+.ox-planned-note svg { flex: none; margin-top: 2px; color: var(--blue); }
+.ox-planned-note strong { color: var(--ink); font-weight: 700; }
 
 /* Trust strip (directly under Workflow) — four quiet cards, icon tiles,
    hover lifts a few pixels inside the palette. */
